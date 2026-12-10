@@ -3,7 +3,7 @@
 ; unit-yield operational capabilities remain Rust implementation surface until
 ; Ethos can state them without inventing a yield type.
 Library
-[ crate:[ Protos Error ReaderBudget ] ]
+[ :crate:[ Protos Error ReaderBudget ] ]
 []
 [ Spendable.[ spend![ Boolean ] ]
   BoundedProtosizable.[ protosize_with.{ [ Spendable ]

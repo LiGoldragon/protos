@@ -1,5 +1,11 @@
 # Upgrades
 
+## 0.36.1
+
+The kinds file imports its crate rooted, `:crate:[ Protos Error ReaderBudget ]`,
+so it reads in Ethos Zero 33. Nothing else changes: the generated kinds are
+identical.
+
 ## 0.32.0
 
 Breaking: the canonical print expands vertically.

@@ -115,11 +115,7 @@ pub enum Enclosure {
     Bracketed,
     Angled,
     WhiteBracketed,
-}
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Boundary {
-    Guillemets,
-    Parentheses,
+    Parenthesized,
 }
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Symbol(pub String);
@@ -138,7 +134,6 @@ pub enum Protos {
     },
     Opaque {
         extent: Extent,
-        boundary: Boundary,
         content: String,
     },
     Bare {
@@ -263,6 +258,7 @@ impl Glyphing for Enclosure {
         Self::Bracketed,
         Self::Angled,
         Self::WhiteBracketed,
+        Self::Parenthesized,
     ];
 
     fn glyph_pair(self) -> GlyphPair {
@@ -283,22 +279,23 @@ impl Glyphing for Enclosure {
                 opener: '⟦',
                 closer: '⟧',
             },
-        }
-    }
-}
-impl Glyphing for Boundary {
-    const SHAPES: &'static [Self] = &[Self::Guillemets, Self::Parentheses];
-
-    fn glyph_pair(self) -> GlyphPair {
-        match self {
-            Self::Guillemets => GlyphPair {
-                opener: '«',
-                closer: '»',
-            },
-            Self::Parentheses => GlyphPair {
+            Self::Parenthesized => GlyphPair {
                 opener: '(',
                 closer: ')',
             },
+        }
+    }
+}
+/// The one opaque pair: content between guillemets.
+#[derive(Clone, Copy)]
+pub(crate) struct Guillemets;
+impl Glyphing for Guillemets {
+    const SHAPES: &'static [Self] = &[Self];
+
+    fn glyph_pair(self) -> GlyphPair {
+        GlyphPair {
+            opener: '«',
+            closer: '»',
         }
     }
 }
@@ -310,15 +307,15 @@ trait Delimiting {
 
 impl Delimiting for char {
     fn opening(self) -> bool {
-        Enclosure::opening(self).is_some() || Boundary::opening(self).is_some()
+        Enclosure::opening(self).is_some() || Guillemets::opening(self).is_some()
     }
     fn closing(self) -> bool {
-        Enclosure::closes(self) || Boundary::closes(self)
+        Enclosure::closes(self) || Guillemets::closes(self)
     }
 }
 /// The capability for identifying characters reserved by the Protos reader.
 pub trait DelimiterGlyph {
-    /// Whether this character opens or closes an enclosure or opaque boundary,
+    /// Whether this character opens or closes an enclosure or an opaque region,
     /// or opens a line comment. Whitespace is not a delimiter glyph.
     fn is_protos_delimiter(&self) -> bool;
 }
@@ -329,30 +326,27 @@ impl DelimiterGlyph for char {
     }
 }
 
-/// The escape rule of an opaque boundary.
+/// The escape rule of an opaque region.
 ///
-/// Inside an opaque region a backslash escapes the boundary's own glyphs and
+/// Inside an opaque region a backslash escapes the guillemets and
 /// itself, and nothing else: `\X` for any other X is a literal backslash
 /// followed by X. Escaping is minimal — the writer prefixes a backslash only
 /// where leaving the glyph bare would read back as something else — so an
-/// opaque region stays as close to verbatim as the boundary allows.
+/// opaque region stays as close to verbatim as the guillemets allow.
 pub(crate) trait Escaping {
     /// The glyphs a backslash may escape, the backslash itself included.
     fn escapes(self) -> &'static [char];
     /// The content indices whose glyph the writer must escape.
     fn forced(self, content: &str) -> BTreeSet<usize>;
-    /// Write `content` between this boundary's glyphs.
+    /// Write `content` between the guillemets.
     fn print_opaque(self, content: &str, out: &mut String);
 }
-impl Escaping for Boundary {
+impl Escaping for Guillemets {
     fn escapes(self) -> &'static [char] {
-        match self {
-            Self::Guillemets => &['\\', '«', '»'],
-            Self::Parentheses => &['\\', '(', ')'],
-        }
+        &['\\', '«', '»']
     }
     fn forced(self, content: &str) -> BTreeSet<usize> {
-        // Both boundaries are read by balance, so a balanced pair is content
+        // Guillemets are read by balance, so a balanced pair is content
         // and only an unmatched opener or closer needs the backslash.
         let mut opens = Vec::new();
         let mut forced = BTreeSet::new();
@@ -419,7 +413,7 @@ trait Reading {
     fn whole(&mut self) -> Result<Protos, Error>;
     fn node(&mut self) -> Result<Protos, Error>;
     fn enclosed(&mut self, enclosure: Enclosure) -> Result<Protos, Error>;
-    fn opaque(&mut self, boundary: Boundary) -> Result<Protos, Error>;
+    fn opaque(&mut self, guillemets: Guillemets) -> Result<Protos, Error>;
     fn bare_or_headed(&mut self) -> Result<Protos, Error>;
     fn headed(
         &mut self,
@@ -460,8 +454,8 @@ impl Reading for Reader<'_> {
             Some(glyph) => {
                 if let Some(enclosure) = Enclosure::opening(glyph) {
                     self.enclosed(enclosure)
-                } else if let Some(boundary) = Boundary::opening(glyph) {
-                    self.opaque(boundary)
+                } else if let Some(guillemets) = Guillemets::opening(glyph) {
+                    self.opaque(guillemets)
                 } else if glyph.closing() {
                     Err(self.failure(Problem::Unexpected(glyph), self.offset))
                 } else {
@@ -493,40 +487,39 @@ impl Reading for Reader<'_> {
             }
         }
     }
-    fn opaque(&mut self, boundary: Boundary) -> Result<Protos, Error> {
+    fn opaque(&mut self, guillemets: Guillemets) -> Result<Protos, Error> {
         let start = self.offset;
         self.step();
         let mut content = String::new();
         let mut depth = 1usize;
         loop {
             let Some(glyph) = self.glyph() else {
-                return Err(self.failure(Problem::Unclosed(boundary.opener()), start));
+                return Err(self.failure(Problem::Unclosed(guillemets.opener()), start));
             };
             if glyph == '\\' {
                 self.step();
                 let Some(escaped) = self.glyph() else {
-                    return Err(self.failure(Problem::Unclosed(boundary.opener()), start));
+                    return Err(self.failure(Problem::Unclosed(guillemets.opener()), start));
                 };
-                if !boundary.escapes().contains(&escaped) {
+                if !guillemets.escapes().contains(&escaped) {
                     content.push('\\');
                 }
                 content.push(escaped);
                 self.step();
                 continue;
             }
-            if glyph == boundary.opener() {
+            if glyph == guillemets.opener() {
                 depth += 1;
                 content.push(glyph);
                 self.step();
                 continue;
             }
-            if glyph == boundary.closer() {
+            if glyph == guillemets.closer() {
                 depth -= 1;
                 if depth == 0 {
                     self.step();
                     return Ok(Protos::Opaque {
                         extent: Extent::from_offsets(start, self.offset),
-                        boundary,
                         content,
                     });
                 }

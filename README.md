@@ -23,8 +23,8 @@ Descent may error; ascent cannot.
 ## Structure
 
 `Protos` is every unit of the text: `Headed` (a head, separator and body),
-`Enclosed` (structures between `{ }`, `[ ]` or `< >`), `Opaque` (content between
-`« »` or `( )`), and `Bare` (a run alone). Every node carries its own `Extent`,
+`Enclosed` (structures between `{ }`, `[ ]`, `( )` or `< >`), `Opaque` (content
+between `« »`), and `Bare` (a run alone). Every node carries its own `Extent`,
 the fact of where it sits in the text — read in by the reader, or assigned by
 `canonicalize` to a tree that was built rather than read.
 
@@ -36,7 +36,9 @@ nodes `Bare("Vector")` and an angled `Enclosed`, for its conceptual reader to
 relate.
 
 White square brackets `⟦ ⟧` read as `Enclosed.WhiteBracketed`; their meaning
-belongs to the conceptual reader.
+belongs to the conceptual reader. Parentheses `( )` read as
+`Enclosed.Parenthesized`, their children structures as in `[ ]`:
+`Sigil.( Linking Binding )` is a `Headed` whose body holds two `Bare`.
 
 One text is one structure: a second structure at the top level is a `Multiple`
 error, and an empty text is `Empty`.
@@ -52,7 +54,7 @@ non-empty run with no separator.
   word: `a.`, `.a`, `a..b`, `2026-09-03`.
 - A run ending in exactly one separator, immediately followed by an opener,
   opens that structure as the chain's body: `Reviewer.{ 2024 17 }`,
-  `Observed.Locks.[]`, `Some.(x)`.
+  `Observed.Locks.[]`, `Some.( x )`, `Sigil.( Linking Binding )`.
 - A run of symbols immediately followed by `<` constrains its head:
   `A<B>.{ 1 }`, `A<B>.C`.
 - Every other adjacency is a second structure: `a..{ 1 }`, `a<b>c`,
@@ -68,26 +70,26 @@ dropping are one statement of what a node holds besides its children.
 
 ## Opaque regions
 
-Guillemets and parentheses are opaque: every glyph inside is content. A
-backslash escapes the boundary's own glyphs and itself, and nothing else — `\X`
-for any other X is a literal backslash followed by X.
+Guillemets are opaque: every glyph inside is content, `( )` included, and an
+opaque region's content is always between guillemets: `Protos::Opaque` holds
+an `extent` and its `content`. A backslash escapes the guillemets and itself, and nothing else —
+`\X` for any other X is a literal backslash followed by X.
 
-| boundary | escapable | nests |
+| glyphs | escapable | nests |
 |---|---|---|
 | `« »` | `\\` `\«` `\»` | yes, so only an unbalanced guillemet is escaped |
-| `( )` | `\\` `\(` `\)` | yes, so only an unbalanced parenthesis is escaped |
 
 Escaping is minimal: the writer prefixes a backslash only where leaving the
 glyph bare would read back as something else, so `«C:\Users\ada»` and
-`(a (b) c)` are written verbatim while `«a\»` and `(a\)` escape the backslash
-that would otherwise have consumed the closer. Every content round-trips —
-built, printed, and read back to the same structure.
+`«a «b» c»` are written verbatim while `«a\»` escapes the backslash that would
+otherwise have consumed the closer. Every content round-trips — built, printed,
+and read back to the same structure.
 
 ## Writing
 
-The canonical text expands vertically. A `{ }`, `[ ]`, or `⟦ ⟧` enclosure
+The canonical text expands vertically. A `{ }`, `[ ]`, `( )`, or `⟦ ⟧` enclosure
 with more than one element hangs its elements when at least one is headed
-or is itself a non-empty enclosure of one of those three shapes. The
+or is itself a non-empty enclosure of one of those four shapes. The
 elements align beneath the first, and the closer ends the last element's
 line. Leaves stay on one line, and so does a lone element with a next layer:
 
@@ -99,9 +101,10 @@ Locked.{ 442
 [ flow:[ FlowId Voice Event ] ]
 ```
 
-`{ a b }`, `[ a b ]` and `⟦ a b ⟧` spaced, `{}` `[]` `⟦⟧` empty; `<a b>` tight, and tight
+`{ a b }`, `[ a b ]`, `( a b )` and `⟦ a b ⟧` spaced, `{}` `[]` `()` `⟦⟧` empty; `<a b>` tight, and tight
 against the element it follows (`Vector<Event>`); `Head.body` with nothing
-around the separator; opaque regions verbatim with their glyphs. `textualize`
+around the separator (`Sigil.( Linking Binding )`); guillemet strings verbatim with
+their glyphs. `textualize`
 writes it, and `canonicalize` assigns its extents. `compact` (`Compactable`)
 writes the same structure on one line, siblings one space apart, for a reader
 that takes one line at a time. Writing cannot error.

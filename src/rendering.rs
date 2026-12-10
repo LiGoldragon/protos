@@ -13,7 +13,7 @@
 //! is a node and the angled enclosures that follow it tight; it has a next
 //! layer when its node is headed or a non-empty brace or bracket enclosure.
 
-use crate::core::{Escaping, Glyphing, Separating};
+use crate::core::{Escaping, Glyphing, Guillemets, Separating};
 use crate::core::{ExtentAccess, PositionAccess};
 use crate::layout::{Advancing, Column, Grouping, Layered};
 use crate::traversing::Structuring;
@@ -107,7 +107,8 @@ impl Rendering for Rendition {
                     enclosure:
                         enclosure @ (Enclosure::Braced
                         | Enclosure::Bracketed
-                        | Enclosure::WhiteBracketed),
+                        | Enclosure::WhiteBracketed
+                        | Enclosure::Parenthesized),
                     children,
                     ..
                 } if !children.is_empty() => {
@@ -155,11 +156,9 @@ impl Rendering for Rendition {
             },
             Self::Compact => match node {
                 Protos::Bare { text, .. } => vec![Step::Text(text)],
-                Protos::Opaque {
-                    boundary, content, ..
-                } => {
+                Protos::Opaque { content, .. } => {
                     let mut written = String::new();
-                    boundary.print_opaque(content, &mut written);
+                    Guillemets.print_opaque(content, &mut written);
                     vec![Step::Owned(written)]
                 }
                 Protos::Enclosed {
@@ -204,12 +203,8 @@ impl Rendering for Rendition {
                 Protos::Bare { extent, text } => vec![Step::Owned(format!(
                     "Bare {{ extent: {extent:?}, text: {text:?} }}"
                 ))],
-                Protos::Opaque {
-                    extent,
-                    boundary,
-                    content,
-                } => vec![Step::Owned(format!(
-                    "Opaque {{ extent: {extent:?}, boundary: {boundary:?}, content: {content:?} }}"
+                Protos::Opaque { extent, content } => vec![Step::Owned(format!(
+                    "Opaque {{ extent: {extent:?}, content: {content:?} }}"
                 ))],
                 Protos::Enclosed {
                     extent,

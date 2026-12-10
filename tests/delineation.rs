@@ -1,7 +1,7 @@
 //! Reading: every rule of the reader, every error, every extent.
 
 use protos::{
-    Boundary, BoundedProtosizable, BudgetAccess, Enclosure, Error, Extent, ExtentAccess, Position,
+    BoundedProtosizable, BudgetAccess, Enclosure, Error, Extent, ExtentAccess, Position,
     PositionAccess, Problem, Protos, Protosizable, ReaderBudget, Separator, Symbol,
 };
 
@@ -205,7 +205,6 @@ fn guillemets_hold_every_glyph_as_content() {
                     Position::try_from(text.len()).unwrap()
                 )
                 .unwrap(),
-                boundary: Boundary::Guillemets,
                 content: String::from(content),
             },
             "{text:?}"
@@ -239,7 +238,6 @@ fn guillemets_are_read_by_balance() {
                     Position::try_from(text.len()).unwrap()
                 )
                 .unwrap(),
-                boundary: Boundary::Guillemets,
                 content: String::from(content),
             },
             "{text:?}"
@@ -248,33 +246,59 @@ fn guillemets_are_read_by_balance() {
 }
 
 #[test]
-fn parentheses_are_read_by_balance() {
-    for (text, content) in [
-        ("(a (b) c)", "a (b) c"),
-        ("(a \\) b)", "a ) b"),
-        ("(a \\( b)", "a ( b"),
-        ("(\\\\)", "\\"),
-        ("(a\\x)", "a\\x"),
-        ("()", ""),
-        ("(a ; b)", "a ; b"),
-        ("(a « b)", "a « b"),
-        ("(a » b)", "a » b"),
+fn parentheses_read_their_children_like_brackets() {
+    for (text, count) in [
+        ("( a b )", 2),
+        ("()", 0),
+        ("( )", 0),
+        ("(a b)", 2),
+        ("( a ( b ) )", 2),
+        ("( a ; comment\n b )", 2),
+        ("( « ) » ( ) )", 2),
     ] {
         let form = read(text);
+        let Protos::Enclosed {
+            extent,
+            enclosure,
+            children,
+        } = &form
+        else {
+            panic!("{text:?} is not an enclosure: {form:?}");
+        };
+        assert_eq!(*enclosure, Enclosure::Parenthesized, "{text:?}");
+        assert_eq!(children.len(), count, "{text:?}");
         assert_eq!(
-            form,
-            Protos::Opaque {
-                extent: Extent::new(
-                    Position::try_from(0).unwrap(),
-                    Position::try_from(text.len()).unwrap()
-                )
-                .unwrap(),
-                boundary: Boundary::Parentheses,
-                content: String::from(content),
-            },
+            *extent,
+            Extent::new(
+                Position::try_from(0).unwrap(),
+                Position::try_from(text.len()).unwrap()
+            )
+            .unwrap(),
             "{text:?}"
         );
     }
+}
+
+#[test]
+fn a_parenthesis_after_a_separator_is_the_chain_body() {
+    let text = "Sigil.( Linking Binding )";
+    let form = read(text);
+    let Protos::Headed {
+        head,
+        separator,
+        body,
+        ..
+    } = &form
+    else {
+        panic!("{form:?} is not headed");
+    };
+    assert_eq!(head, &Symbol(String::from("Sigil")));
+    assert_eq!(*separator, Separator::Period);
+    assert_eq!(claimed(text, body), "( Linking Binding )");
+    let parts = children(body);
+    assert_eq!(parts.len(), 2);
+    assert_eq!(claimed(text, &parts[0]), "Linking");
+    assert_eq!(claimed(text, &parts[1]), "Binding");
 }
 
 #[test]
@@ -341,9 +365,11 @@ fn every_refusal_names_its_problem_and_where_it_arose() {
         // An escaped opener does not nest, so the first bare closer ends it.
         ("«a \\«b» c", Problem::Multiple),
         ("(a", Problem::Unclosed('(')),
-        ("(a\\", Problem::Unclosed('(')),
-        ("((a)", Problem::Unclosed('(')),
+        ("( a ( b )", Problem::Unclosed('(')),
+        ("Some.( a", Problem::Unclosed('(')),
         ("}", Problem::Unexpected('}')),
+        ("{ 1 )", Problem::Unexpected(')')),
+        ("( 1 ]", Problem::Unexpected(']')),
         (")", Problem::Unexpected(')')),
         ("»", Problem::Unexpected('»')),
         ("[ { 1 ] }", Problem::Unexpected(']')),

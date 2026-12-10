@@ -7,11 +7,10 @@ Library
   Extent.{ Position Position }
   Symbol.String
   Separator.[ Period Exclamation Colon ]
-  Enclosure.[ Braced Bracketed Angled WhiteBracketed ]
-  Boundary.[ Guillemets Parentheses ]
+  Enclosure.[ Braced Bracketed Angled WhiteBracketed Parenthesized ]
   Protos.[ Headed.{ Extent Symbol Option<Protos> Separator Protos }
            Enclosed.{ Extent Enclosure ⟦ Protos ⟧ }
-           Opaque.{ Extent Boundary String }
+           Opaque.{ Extent String }
            Bare.{ Extent String } ]
   Error.{ Extent Problem }
   Problem.[ Empty Multiple Unclosed.String Unexpected.String MissingHead MissingBody Budget Depth ]

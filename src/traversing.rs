@@ -7,7 +7,7 @@
 //! its children.
 
 use crate::core::ExtentAccess;
-use crate::{Boundary, Enclosure, Extent, Protos, Separator, Symbol};
+use crate::{Enclosure, Extent, Protos, Separator, Symbol};
 
 /// A node minus its children: everything it holds itself, an enclosure's
 /// child count and a head's constraints standing for the children they lead
@@ -16,7 +16,7 @@ use crate::{Boundary, Enclosure, Extent, Protos, Separator, Symbol};
 pub(crate) enum Aspect<'a> {
     Headed(Extent, &'a Symbol, bool, Separator),
     Enclosed(Extent, Enclosure, usize),
-    Opaque(Extent, Boundary, &'a str),
+    Opaque(Extent, &'a str),
     Bare(Extent, &'a str),
 }
 
@@ -85,9 +85,8 @@ impl Structuring for Protos {
                 enclosure,
                 children: Vec::new(),
             },
-            Aspect::Opaque(extent, boundary, content) => Self::Opaque {
+            Aspect::Opaque(extent, content) => Self::Opaque {
                 extent,
-                boundary,
                 content: content.to_owned(),
             },
             Aspect::Bare(extent, text) => Self::Bare {
@@ -110,11 +109,7 @@ impl Structuring for Protos {
                 enclosure,
                 children,
             } => Aspect::Enclosed(*extent, *enclosure, children.len()),
-            Self::Opaque {
-                extent,
-                boundary,
-                content,
-            } => Aspect::Opaque(*extent, *boundary, content),
+            Self::Opaque { extent, content } => Aspect::Opaque(*extent, content),
             Self::Bare { extent, text } => Aspect::Bare(*extent, text),
         }
     }

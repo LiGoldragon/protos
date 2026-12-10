@@ -1,5 +1,5 @@
 use protos::{
-    Boundary, BoundedProtosizable, Canonicalizable, Enclosure, Extent, ExtentAccess, Position,
+    BoundedProtosizable, Canonicalizable, Compactable, Enclosure, Extent, ExtentAccess, Position,
     PositionAccess, Protos, Protosizable, ReaderBudget, Separator, Symbol, Textualizable,
 };
 use std::process::Command;
@@ -62,7 +62,7 @@ fn complete_separator_chains_remain_headed_with_exact_extents() {
         "猫.龍",
         "Observed.Locks.[]",
         "Reviewer.{ 2024 17 }",
-        "Some.(x)",
+        "Some.( x )",
     ] {
         let form = text.protosize().expect("headed structure");
         assert!(matches!(&form, Protos::Headed { .. }), "{text}: {form:?}");
@@ -82,13 +82,7 @@ fn complete_separator_chains_remain_headed_with_exact_extents() {
 fn opaque_guillemets_escape_their_closer() {
     let form = "«she said \\»no\\» and left»".protosize().expect("string");
     assert_eq!(form.textualize(), "«she said \\»no\\» and left»");
-    assert!(matches!(
-        form,
-        Protos::Opaque {
-            boundary: Boundary::Guillemets,
-            ..
-        }
-    ));
+    assert!(matches!(form, Protos::Opaque { .. }));
 }
 
 #[test]
@@ -102,12 +96,7 @@ fn nested_guillemets_read_and_round_trip() {
     ] {
         let form = text.protosize().expect("string");
         assert_eq!(form.textualize(), text, "{text:?}");
-        let Protos::Opaque {
-            boundary: Boundary::Guillemets,
-            content: read,
-            ..
-        } = &form
-        else {
+        let Protos::Opaque { content: read, .. } = &form else {
             panic!("{text:?} is not a guillemet string");
         };
         assert_eq!(read, content, "{text:?}");
@@ -139,34 +128,99 @@ fn a_guillemet_escape_does_not_consume_an_ordinary_backslash() {
 }
 
 #[test]
-fn parentheses_are_one_balanced_opaque_structure() {
-    let form = "(a (b))".protosize().expect("meaning structure");
-    assert_eq!(form.textualize(), "(a (b))");
+fn parentheses_enclose_child_structures() {
+    let form = "( a b )".protosize().expect("parenthesis");
+    assert_eq!(form.textualize(), "( a b )");
+    let Protos::Enclosed {
+        enclosure,
+        children,
+        ..
+    } = &form
+    else {
+        panic!("{form:?} is not an enclosure");
+    };
+    assert_eq!(*enclosure, Enclosure::Parenthesized);
+    assert_eq!(children.len(), 2);
+    assert!(
+        children
+            .iter()
+            .all(|child| matches!(child, Protos::Bare { .. }))
+    );
+}
+
+#[test]
+fn parentheses_nest() {
+    let form = "( a ( b ) )".protosize().expect("nested parentheses");
+    assert_eq!(form.compact(), "( a ( b ) )");
+    assert_eq!(form.textualize(), "( a\n  ( b ) )");
+    let Protos::Enclosed {
+        enclosure: Enclosure::Parenthesized,
+        children,
+        ..
+    } = &form
+    else {
+        panic!("{form:?} is not a parenthesis");
+    };
+    assert_eq!(children.len(), 2);
     assert!(matches!(
-        form,
-        Protos::Opaque {
-            boundary: Boundary::Parentheses,
+        &children[1],
+        Protos::Enclosed {
+            enclosure: Enclosure::Parenthesized,
             ..
         }
     ));
 }
 
 #[test]
-fn parentheses_escape_their_structural_glyphs() {
-    for text in ["(x\\))", "(\\()"] {
-        let form = text.protosize().expect("escaped meaning");
-        assert_eq!(form.textualize(), text);
-    }
+fn a_parenthesis_opens_a_chain_body() {
+    let form = "Sigil.( Linking Binding )".protosize().expect("headed");
+    let Protos::Headed {
+        head,
+        separator: Separator::Period,
+        body,
+        ..
+    } = &form
+    else {
+        panic!("{form:?} is not headed");
+    };
+    assert_eq!(head.0, "Sigil");
+    let Protos::Enclosed {
+        enclosure: Enclosure::Parenthesized,
+        children,
+        ..
+    } = body.as_ref()
+    else {
+        panic!("{body:?} is not a parenthesis");
+    };
+    assert_eq!(children.len(), 2);
+    assert_eq!(form.textualize(), "Sigil.( Linking Binding )");
 }
 
 #[test]
-fn a_meaning_keeps_an_ordinary_backslash() {
-    let form = "(path\\segment)".protosize().expect("meaning");
-    assert_eq!(form.textualize(), "(path\\segment)");
-    assert!(matches!(
-        &form,
-        Protos::Opaque { content, .. } if content == "path\\segment"
-    ));
+fn an_empty_parenthesis_is_written_tight() {
+    let form = "( )".protosize().expect("empty parenthesis");
+    assert_eq!(form.textualize(), "()");
+    assert_eq!(form.compact(), "()");
+}
+
+#[test]
+fn a_parenthesis_hangs_its_elements_like_a_bracket() {
+    let text = "( Item.{ 1 } Tail )";
+    let form = text.protosize().expect("parenthesis");
+    assert_eq!(form.textualize(), "( Item.{ 1 }\n  Tail )");
+    assert_eq!(form.compact(), text);
+}
+
+#[test]
+fn guillemets_keep_parentheses_as_content() {
+    for (text, content) in [("«(»", "("), ("«)»", ")"), ("«( a )»", "( a )")] {
+        let form = text.protosize().expect("string");
+        assert!(matches!(
+            &form,
+            Protos::Opaque { content: read, .. } if read == content
+        ));
+        assert_eq!(form.textualize(), text);
+    }
 }
 
 #[test]
@@ -272,17 +326,23 @@ fn canonicalization_assigns_utf8_extents_without_reading() {
                         Position::try_from(99).unwrap(),
                     )
                     .unwrap(),
-                    boundary: Boundary::Guillemets,
                     content: "é»".into(),
                 },
-                Protos::Opaque {
+                Protos::Enclosed {
                     extent: Extent::new(
                         Position::try_from(99).unwrap(),
                         Position::try_from(99).unwrap(),
                     )
                     .unwrap(),
-                    boundary: Boundary::Parentheses,
-                    content: "x)".into(),
+                    enclosure: Enclosure::Parenthesized,
+                    children: vec![Protos::Bare {
+                        extent: Extent::new(
+                            Position::try_from(99).unwrap(),
+                            Position::try_from(99).unwrap(),
+                        )
+                        .unwrap(),
+                        text: "x".into(),
+                    }],
                 },
                 Protos::Enclosed {
                     extent: Extent::new(
@@ -298,7 +358,7 @@ fn canonicalization_assigns_utf8_extents_without_reading() {
     };
     form.canonicalize();
     let text = form.textualize();
-    assert_eq!(text, "H<A B>.{ «é\\»» (x\\)) [] }");
+    assert_eq!(text, "H<A B>.{ «é\\»»\n         ( x )\n         [] }");
     let Protos::Headed {
         extent,
         constraints: Some(constraints),
@@ -322,9 +382,9 @@ fn canonicalization_assigns_utf8_extents_without_reading() {
     };
     assert_eq!(
         &text[extent.start().get()..extent.end().get()],
-        "{ «é\\»» (x\\)) [] }"
+        "{ «é\\»»\n         ( x )\n         [] }"
     );
-    for (child, expected) in children.iter().zip(["«é\\»»", "(x\\))", "[]"]) {
+    for (child, expected) in children.iter().zip(["«é\\»»", "( x )", "[]"]) {
         let child_extent = form_extent(child);
         assert_eq!(
             &text[child_extent.start().get()..child_extent.end().get()],

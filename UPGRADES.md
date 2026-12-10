@@ -41,3 +41,30 @@ now written `«a \« b»`, and `«a «b» c»` reads as content `a «b» c`.
 To deploy: repin protos, then run the consumer's tests. Text that held a bare
 unbalanced `«` inside a guillemet string, or a literal `\«`, now reads
 differently; such text is rewritten with the escape.
+
+## 0.35.0
+
+Breaking: a parenthesis is an enclosure of structures, not an opaque region.
+
+- `Boundary::Parentheses` is gone, and with it `Boundary` and the `boundary`
+  field: the opaque node is `Protos::Opaque { extent, content }`, its content
+  always between guillemets, and the parenthesis rules of the opaque reader go
+  with it. The Shown form is `Opaque { extent: …, content: … }`.
+- `( )` reads as `Protos::Enclosed` with `Enclosure::Parenthesized`, holding
+  child structures as `[ ]` does: `( a b )` is two `Bare`, `( a ( b ) )` nests,
+  and a run ending in one separator followed at once by `(` opens it as the
+  chain's body (`Sigil.( Linking Binding )`). An unclosed `(` is
+  `Unclosed('(')` and a stray `)` is `Unexpected(')')`.
+- Printing is spaced `( a b )`, empty `()`, as brackets are; the vertical print
+  lays a non-empty parenthesis out as a bracket (it has a next layer, and its
+  elements hang by the same rule). Guillemets still keep `(` and `)` as content.
+- Text that held an opaque parenthesis now reads as children, and a written
+  `(x)` is printed `( x )`.
+
+To deploy: repin protos, then run the consumer's tests. A consumer that read a
+parenthesis's content as text (`Protos::Opaque` with `Boundary::Parentheses`)
+reads its children instead: ethos-zero, which re-read it for open-enum
+declarations, reads the child structures; datom-codec, which refused it, now
+meets an `Enclosed` it must refuse or read. A consumer that matches `Enclosure`
+exhaustively adds `Parenthesized`. A consumer drops `boundary` from its
+`Protos::Opaque` patterns and constructions and stops importing `Boundary`.

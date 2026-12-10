@@ -1,10 +1,10 @@
-//! Writing: canonical spacing, the escape rule of each opaque boundary, and
+//! Writing: canonical spacing, the escape rule of the opaque region, and
 //! the round trip a built structure owes — print it, read it back, get it back.
 
 use proptest::prelude::*;
 use protos::{
-    Boundary, Canonicalizable, Compactable, Enclosure, Extent, ExtentAccess, Position, Protos,
-    Protosizable, Separator, Symbol, Textualizable,
+    Canonicalizable, Compactable, Enclosure, Extent, ExtentAccess, Position, Protos, Protosizable,
+    Separator, Symbol, Textualizable,
 };
 
 /// Structures are built here, not read, so they start with no extent of their
@@ -31,10 +31,9 @@ fn enclosed(enclosure: Enclosure, children: Vec<Protos>) -> Protos {
         children,
     }
 }
-fn opaque(boundary: Boundary, content: &str) -> Protos {
+fn opaque(content: &str) -> Protos {
     Protos::Opaque {
         extent: nowhere(),
-        boundary,
         content: content.to_owned(),
     }
 }
@@ -92,9 +91,16 @@ fn canonical_spacing_puts_one_space_inside_a_non_empty_enclosure() {
         "<a b>"
     );
     assert_eq!(agrees(enclosed(Enclosure::Angled, vec![])), "<>");
-    assert_eq!(agrees(opaque(Boundary::Guillemets, "a b")), "«a b»");
-    assert_eq!(agrees(opaque(Boundary::Guillemets, "")), "«»");
-    assert_eq!(agrees(opaque(Boundary::Parentheses, "x")), "(x)");
+    assert_eq!(agrees(opaque("a b")), "«a b»");
+    assert_eq!(agrees(opaque("")), "«»");
+    assert_eq!(
+        agrees(enclosed(
+            Enclosure::Parenthesized,
+            vec![bare("a"), bare("b")]
+        )),
+        "( a b )"
+    );
+    assert_eq!(agrees(enclosed(Enclosure::Parenthesized, vec![])), "()");
 }
 
 #[test]
@@ -123,13 +129,13 @@ fn a_head_meets_its_body_with_nothing_between_them() {
         "a:b!c"
     );
     assert_eq!(
-        agrees(dot("Some", opaque(Boundary::Parentheses, "x y"))),
-        "Some.(x y)"
+        agrees(dot(
+            "Some",
+            enclosed(Enclosure::Parenthesized, vec![bare("x"), bare("y")])
+        )),
+        "Some.( x y )"
     );
-    assert_eq!(
-        agrees(dot("Some", opaque(Boundary::Guillemets, "x y"))),
-        "Some.«x y»"
-    );
+    assert_eq!(agrees(dot("Some", opaque("x y"))), "Some.«x y»");
 }
 
 #[test]
@@ -150,31 +156,6 @@ fn a_constrained_head_writes_its_angles_tight_against_the_name() {
         )),
         "A<B [ C ]>.{ 1 }"
     );
-}
-
-#[test]
-fn only_an_unbalanced_parenthesis_or_an_ambiguous_backslash_is_escaped() {
-    for (content, expected) in [
-        ("a (b) c", "(a (b) c)"),
-        ("a ) b", "(a \\) b)"),
-        ("a ( b", "(a \\( b)"),
-        ("\\", "(\\\\)"),
-        ("a\\x", "(a\\x)"),
-        ("((a)", "(\\((a))"),
-        ("(a))", "((a)\\))"),
-        (")(", "(\\)\\()"),
-        ("a«b»c", "(a«b»c)"),
-        (
-            "The build passed on the third try (after two timeouts)",
-            "(The build passed on the third try (after two timeouts))",
-        ),
-    ] {
-        assert_eq!(
-            agrees(opaque(Boundary::Parentheses, content)),
-            expected,
-            "{content:?}"
-        );
-    }
 }
 
 #[test]
@@ -204,11 +185,7 @@ fn only_an_unbalanced_guillemet_or_an_ambiguous_backslash_is_escaped() {
         // Every other delimiter is content too.
         ("{ [ ( ; ” “", "«{ [ ( ; ” “»"),
     ] {
-        assert_eq!(
-            agrees(opaque(Boundary::Guillemets, content)),
-            expected,
-            "{content:?}"
-        );
+        assert_eq!(agrees(opaque(content)), expected, "{content:?}");
     }
 }
 
@@ -219,13 +196,13 @@ fn an_opaque_leaf_keeps_its_siblings_apart() {
         agrees(enclosed(
             Enclosure::Braced,
             vec![
-                opaque(Boundary::Guillemets, "a\\"),
+                opaque("a\\"),
                 bare("b"),
-                opaque(Boundary::Parentheses, "c\\"),
+                enclosed(Enclosure::Parenthesized, vec![]),
                 bare("d"),
             ]
         )),
-        "{ «a\\\\» b (c\\\\) d }"
+        "{ «a\\\\» b () d }"
     );
 }
 
@@ -234,7 +211,9 @@ fn a_read_tree_reprints_the_text_that_made_it() {
     for text in [
         "{ Ada\n  1990\n  { «12 Rue de la Paix» Paris 75002 }\n  [ Author\n    Reviewer.{ 2024 17 } ] }",
         "Processable<[ Clonable Sendable ] Serializable>.[ Vector<String> ]",
-        "Some.(x (y) z)",
+        "Some.( x y )",
+        "( a\n  ( b ) )",
+        "Some.( x\n       ( y )\n       z )",
         "«a\\»b»",
     ] {
         let form = text.protosize().expect("structure");
@@ -247,14 +226,14 @@ fn a_read_tree_compacts_to_the_one_line_text_that_made_it() {
     for text in [
         "{ Ada 1990 { «12 Rue de la Paix» Paris 75002 } [ Author Reviewer.{ 2024 17 } ] }",
         "Processable<[ Clonable Sendable ] Serializable>.[ Vector <String> ]",
-        "Some.(x (y) z)",
+        "Some.( x ( y ) z )",
     ] {
         let form = text.protosize().expect("structure");
         assert_eq!(form.compact(), text, "{text:?}");
     }
 }
 
-/// The glyphs that decide an opaque region: both boundaries, the escape, the
+/// The glyphs that decide an opaque region: the boundaries, the escape, the
 /// structural delimiters, the comment opener, and ordinary content.
 const ALPHABET: [char; 16] = [
     '\\', '«', '»', '(', ')', '{', '}', '[', ']', '<', '>', ';', ' ', '\n', 'a', '猫',
@@ -268,15 +247,7 @@ fn tricky_content() -> impl Strategy<Value = String> {
 proptest! {
     #[test]
     fn any_guillemet_content_round_trips(content in tricky_content()) {
-        let mut form = opaque(Boundary::Guillemets, &content);
-        form.canonicalize();
-        let text = form.textualize();
-        prop_assert_eq!(text.protosize(), Ok(form), "{:?} wrote {:?}", content, text);
-    }
-
-    #[test]
-    fn any_parentheses_content_round_trips(content in tricky_content()) {
-        let mut form = opaque(Boundary::Parentheses, &content);
+        let mut form = opaque(&content);
         form.canonicalize();
         let text = form.textualize();
         prop_assert_eq!(text.protosize(), Ok(form), "{:?} wrote {:?}", content, text);
@@ -284,14 +255,7 @@ proptest! {
 
     #[test]
     fn arbitrary_guillemet_content_round_trips(content in ".*") {
-        let mut form = opaque(Boundary::Guillemets, &content);
-        form.canonicalize();
-        prop_assert_eq!(form.textualize().protosize(), Ok(form));
-    }
-
-    #[test]
-    fn arbitrary_parentheses_content_round_trips(content in ".*") {
-        let mut form = opaque(Boundary::Parentheses, &content);
+        let mut form = opaque(&content);
         form.canonicalize();
         prop_assert_eq!(form.textualize().protosize(), Ok(form));
     }
@@ -307,9 +271,12 @@ proptest! {
             Enclosure::Braced,
             vec![
                 bare("before"),
-                opaque(Boundary::Guillemets, &first),
+                opaque(&first),
                 bare("between"),
-                opaque(Boundary::Parentheses, &second),
+                enclosed(
+                    Enclosure::Parenthesized,
+                    vec![opaque(&second)],
+                ),
                 bare("after"),
             ],
         );

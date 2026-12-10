@@ -6,18 +6,20 @@
 //! the machine. The rendition says what the pieces are; the sink says what is
 //! done with them.
 //!
-//! The canonical print expands vertically. A brace or bracket enclosure with
-//! more than one element, one of which has a next layer, opens on its line
-//! and its elements hang beneath the first, aligned; the closer ends the last
-//! element's line. Elements that are all leaves sit on one line. An element
-//! is a node and the angled enclosures that follow it tight; it has a next
-//! layer when its node is headed or a non-empty brace or bracket enclosure.
+//! The canonical print expands vertically. An enclosure of structures other
+//! than the directional one, with more than one element, one of which has a
+//! next layer, opens on its line and its elements hang beneath the first,
+//! aligned; the closer ends the last element's line. Elements that are all
+//! leaves sit on one line. An element is a node and the directional
+//! enclosures that follow it tight; it has a next layer when its node is
+//! headed or a non-empty enclosure of structures other than the directional
+//! one.
 
-use crate::core::{Escaping, Glyphing, Guillemets, Separating};
+use crate::core::{Escaping, Glyphing, Separating};
 use crate::core::{ExtentAccess, PositionAccess};
 use crate::layout::{Advancing, Column, Grouping, Layered};
 use crate::traversing::Structuring;
-use crate::{Canonicalizable, Compactable, Enclosure, Extent, Protos, Textualizable};
+use crate::{Canonicalizable, Compactable, Delimiter, Enclosure, Extent, Protos, Textualizable};
 use std::fmt::{self, Write};
 
 /// One piece of a rendering.
@@ -104,14 +106,10 @@ impl Rendering for Rendition {
         match self {
             Self::Printed => match node {
                 Protos::Enclosed {
-                    enclosure:
-                        enclosure @ (Enclosure::Braced
-                        | Enclosure::Bracketed
-                        | Enclosure::WhiteBracketed
-                        | Enclosure::Parenthesized),
+                    enclosure,
                     children,
                     ..
-                } if !children.is_empty() => {
+                } if *enclosure != Enclosure::Directional && !children.is_empty() => {
                     let elements = children.elements();
                     let hanging =
                         elements.len() > 1 && elements.iter().any(|element| element.layered());
@@ -138,18 +136,18 @@ impl Rendering for Rendition {
                     steps
                 }
                 Protos::Enclosed {
-                    enclosure: Enclosure::Angled,
+                    enclosure: Enclosure::Directional,
                     children,
                     ..
                 } => {
-                    let mut steps = vec![Step::Glyph(Enclosure::Angled.opener())];
+                    let mut steps = vec![Step::Glyph(Enclosure::Directional.opener())];
                     for (index, element) in children.elements().into_iter().enumerate() {
                         if index > 0 {
                             steps.push(Step::Glyph(' '));
                         }
                         steps.extend(element.into_iter().map(Step::Node));
                     }
-                    steps.push(Step::Glyph(Enclosure::Angled.closer()));
+                    steps.push(Step::Glyph(Enclosure::Directional.closer()));
                     steps
                 }
                 _ => Self::Compact.steps(node),
@@ -158,7 +156,7 @@ impl Rendering for Rendition {
                 Protos::Bare { text, .. } => vec![Step::Text(text)],
                 Protos::Opaque { content, .. } => {
                     let mut written = String::new();
-                    Guillemets.print_opaque(content, &mut written);
+                    Delimiter::Guillemet.print_opaque(content, &mut written);
                     vec![Step::Owned(written)]
                 }
                 Protos::Enclosed {
@@ -166,7 +164,7 @@ impl Rendering for Rendition {
                     children,
                     ..
                 } => {
-                    let padded = *enclosure != Enclosure::Angled && !children.is_empty();
+                    let padded = *enclosure != Enclosure::Directional && !children.is_empty();
                     let mut steps = vec![Step::Glyph(enclosure.opener())];
                     if padded {
                         steps.push(Step::Glyph(' '));

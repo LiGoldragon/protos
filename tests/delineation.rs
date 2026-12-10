@@ -265,7 +265,7 @@ fn parentheses_read_their_children_like_brackets() {
         else {
             panic!("{text:?} is not an enclosure: {form:?}");
         };
-        assert_eq!(*enclosure, Enclosure::Parenthesized, "{text:?}");
+        assert_eq!(*enclosure, Enclosure::Yielding, "{text:?}");
         assert_eq!(children.len(), count, "{text:?}");
         assert_eq!(
             *extent,
@@ -324,7 +324,7 @@ fn whitespace_separates_and_emptiness_is_refused() {
     let Protos::Enclosed { enclosure, .. } = read("[  ]") else {
         panic!("enclosed")
     };
-    assert_eq!(enclosure, Enclosure::Bracketed);
+    assert_eq!(enclosure, Enclosure::Orderly);
 }
 
 #[test]

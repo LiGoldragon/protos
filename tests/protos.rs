@@ -27,7 +27,7 @@ fn structural_forms_keep_their_own_extents() {
     else {
         panic!("enclosed")
     };
-    assert_eq!(*enclosure, Enclosure::Braced);
+    assert_eq!(*enclosure, Enclosure::Articulated);
     assert_eq!(children.len(), 2);
 }
 
@@ -139,7 +139,7 @@ fn parentheses_enclose_child_structures() {
     else {
         panic!("{form:?} is not an enclosure");
     };
-    assert_eq!(*enclosure, Enclosure::Parenthesized);
+    assert_eq!(*enclosure, Enclosure::Yielding);
     assert_eq!(children.len(), 2);
     assert!(
         children
@@ -154,7 +154,7 @@ fn parentheses_nest() {
     assert_eq!(form.compact(), "( a ( b ) )");
     assert_eq!(form.textualize(), "( a\n  ( b ) )");
     let Protos::Enclosed {
-        enclosure: Enclosure::Parenthesized,
+        enclosure: Enclosure::Yielding,
         children,
         ..
     } = &form
@@ -165,7 +165,7 @@ fn parentheses_nest() {
     assert!(matches!(
         &children[1],
         Protos::Enclosed {
-            enclosure: Enclosure::Parenthesized,
+            enclosure: Enclosure::Yielding,
             ..
         }
     ));
@@ -185,7 +185,7 @@ fn a_parenthesis_opens_a_chain_body() {
     };
     assert_eq!(head.0, "Sigil");
     let Protos::Enclosed {
-        enclosure: Enclosure::Parenthesized,
+        enclosure: Enclosure::Yielding,
         children,
         ..
     } = body.as_ref()
@@ -291,7 +291,7 @@ fn canonicalization_assigns_utf8_extents_without_reading() {
                 Position::try_from(99).unwrap(),
             )
             .unwrap(),
-            enclosure: Enclosure::Angled,
+            enclosure: Enclosure::Directional,
             children: vec![
                 Protos::Bare {
                     extent: Extent::new(
@@ -318,7 +318,7 @@ fn canonicalization_assigns_utf8_extents_without_reading() {
                 Position::try_from(99).unwrap(),
             )
             .unwrap(),
-            enclosure: Enclosure::Braced,
+            enclosure: Enclosure::Articulated,
             children: vec![
                 Protos::Opaque {
                     extent: Extent::new(
@@ -334,7 +334,7 @@ fn canonicalization_assigns_utf8_extents_without_reading() {
                         Position::try_from(99).unwrap(),
                     )
                     .unwrap(),
-                    enclosure: Enclosure::Parenthesized,
+                    enclosure: Enclosure::Yielding,
                     children: vec![Protos::Bare {
                         extent: Extent::new(
                             Position::try_from(99).unwrap(),
@@ -350,7 +350,7 @@ fn canonicalization_assigns_utf8_extents_without_reading() {
                         Position::try_from(99).unwrap(),
                     )
                     .unwrap(),
-                    enclosure: Enclosure::Bracketed,
+                    enclosure: Enclosure::Orderly,
                     children: vec![],
                 },
             ],
@@ -401,7 +401,7 @@ fn canonicalization_is_iterative_for_wide_and_deep_structures() {
             Position::try_from(0).unwrap(),
         )
         .unwrap(),
-        enclosure: Enclosure::Bracketed,
+        enclosure: Enclosure::Orderly,
         children: (0..5_000)
             .map(|_| Protos::Bare {
                 extent: Extent::new(
@@ -478,7 +478,7 @@ fn angle_brackets_remain_structural() {
     assert!(matches!(
         form,
         Protos::Enclosed {
-            enclosure: Enclosure::Angled,
+            enclosure: Enclosure::Directional,
             ..
         }
     ));
@@ -504,12 +504,12 @@ fn qualified_names_are_one_structural_form() {
     assert_eq!(head.0, "Processable");
     assert!(matches!(
         constraints.as_ref(),
-        Protos::Enclosed { enclosure: Enclosure::Angled, children, .. }
+        Protos::Enclosed { enclosure: Enclosure::Directional, children, .. }
         if children.len() == 2
     ));
     assert!(matches!(
         body.as_ref(),
         Protos::Enclosed { children, .. }
-        if matches!(children.as_slice(), [Protos::Bare { text, .. }, Protos::Enclosed { enclosure: Enclosure::Angled, .. }] if text == "Vector")
+        if matches!(children.as_slice(), [Protos::Bare { text, .. }, Protos::Enclosed { enclosure: Enclosure::Directional, .. }] if text == "Vector")
     ));
 }

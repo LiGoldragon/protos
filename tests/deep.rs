@@ -69,7 +69,7 @@ fn comparing_deep_trees_that_differ_at_the_leaf_is_iterative() {
 fn cloning_and_comparing_a_wide_tree_hold_their_shape() {
     let wide = Protos::Enclosed {
         extent: nowhere(),
-        enclosure: protos::Enclosure::Bracketed,
+        enclosure: protos::Enclosure::Orderly,
         children: (0..50_000)
             .map(|index| Protos::Bare {
                 extent: nowhere(),
@@ -106,7 +106,7 @@ fn a_deep_tree_of_constrained_heads_clones_into_the_same_tree() {
             head: Symbol(String::from("Node")),
             constraints: Some(Box::new(Protos::Enclosed {
                 extent: nowhere(),
-                enclosure: protos::Enclosure::Angled,
+                enclosure: protos::Enclosure::Directional,
                 children: vec![Protos::Bare {
                     extent: nowhere(),
                     text: index.to_string(),

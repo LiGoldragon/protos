@@ -109,13 +109,86 @@ pub enum Separator {
     Exclamation,
     Colon,
 }
+/// A pair of glyphs that open and close a region of text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Delimiter {
+    /// `{ }`
+    Brace,
+    /// `[ ]`
+    Bracket,
+    /// `⟦ ⟧`
+    WhiteBracket,
+    /// `< >`
+    Angle,
+    /// `« »`
+    Guillemet,
+    /// `( )`
+    Parenthesis,
+    /// `⟨ ⟩`
+    MathAngle,
+    /// `⟬ ⟭`
+    WhiteTortoiseShell,
+    /// `⟪ ⟫`
+    DoubleAngle,
+    /// `‹ ›`
+    SingleGuillemet,
+    /// `⦃ ⦄`
+    WhiteBrace,
+    /// `⦅ ⦆`
+    WhiteParenthesis,
+}
+/// An enclosure of the text, each written between the glyphs of its
+/// `Delimiter`. Every enclosure holds child structures except `Echoing`,
+/// whose content is opaque: it is read into `Protos::Opaque`, and
+/// `Protos::Enclosed` never holds it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Enclosure {
-    Braced,
-    Bracketed,
-    Angled,
-    WhiteBracketed,
-    Parenthesized,
+    /// `{ }`
+    Articulated,
+    /// `[ ]`
+    Orderly,
+    /// `⟦ ⟧`
+    Formal,
+    /// `< >`, written tight, the constraints of a head.
+    Directional,
+    /// `« »`, opaque.
+    Echoing,
+    /// `( )`
+    Yielding,
+    /// `⟨ ⟩`
+    Faceted,
+    /// `⟬ ⟭`
+    Shielded,
+    /// `⟪ ⟫`
+    Nested,
+    /// `‹ ›`
+    Glancing,
+    /// `⦃ ⦄`
+    Ceremonial,
+    /// `⦅ ⦆`
+    Enveloping,
+}
+/// The delimiter an enclosure is written between.
+pub trait Delimited {
+    fn delimiter(self) -> Delimiter;
+}
+impl Delimited for Enclosure {
+    fn delimiter(self) -> Delimiter {
+        match self {
+            Self::Articulated => Delimiter::Brace,
+            Self::Orderly => Delimiter::Bracket,
+            Self::Formal => Delimiter::WhiteBracket,
+            Self::Directional => Delimiter::Angle,
+            Self::Echoing => Delimiter::Guillemet,
+            Self::Yielding => Delimiter::Parenthesis,
+            Self::Faceted => Delimiter::MathAngle,
+            Self::Shielded => Delimiter::WhiteTortoiseShell,
+            Self::Nested => Delimiter::DoubleAngle,
+            Self::Glancing => Delimiter::SingleGuillemet,
+            Self::Ceremonial => Delimiter::WhiteBrace,
+            Self::Enveloping => Delimiter::WhiteParenthesis,
+        }
+    }
 }
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Symbol(pub String);
@@ -227,76 +300,95 @@ pub trait Canonicalizable {
     fn canonicalize(&mut self);
 }
 
-pub(crate) struct GlyphPair {
-    opener: char,
-    closer: char,
-}
-
-pub(crate) trait Glyphing: Copy + 'static {
+/// The glyph rules of a shape written between a pair of glyphs.
+pub trait Glyphing: Copy + 'static {
+    /// Every shape, each once.
     const SHAPES: &'static [Self];
 
-    fn glyph_pair(self) -> GlyphPair;
-    fn opener(self) -> char {
-        self.glyph_pair().opener
-    }
-    fn closer(self) -> char {
-        self.glyph_pair().closer
-    }
+    fn opener(self) -> char;
+    fn closer(self) -> char;
+    /// The shape whose opener is `glyph`.
     fn opening(glyph: char) -> Option<Self> {
         Self::SHAPES
             .iter()
             .copied()
             .find(|shape| shape.opener() == glyph)
     }
+    /// Whether `glyph` is the closer of some shape.
     fn closes(glyph: char) -> bool {
         Self::SHAPES.iter().any(|shape| shape.closer() == glyph)
     }
 }
-impl Glyphing for Enclosure {
+impl Glyphing for Delimiter {
     const SHAPES: &'static [Self] = &[
-        Self::Braced,
-        Self::Bracketed,
-        Self::Angled,
-        Self::WhiteBracketed,
-        Self::Parenthesized,
+        Self::Brace,
+        Self::Bracket,
+        Self::WhiteBracket,
+        Self::Angle,
+        Self::Guillemet,
+        Self::Parenthesis,
+        Self::MathAngle,
+        Self::WhiteTortoiseShell,
+        Self::DoubleAngle,
+        Self::SingleGuillemet,
+        Self::WhiteBrace,
+        Self::WhiteParenthesis,
     ];
 
-    fn glyph_pair(self) -> GlyphPair {
+    fn opener(self) -> char {
         match self {
-            Self::Braced => GlyphPair {
-                opener: '{',
-                closer: '}',
-            },
-            Self::Bracketed => GlyphPair {
-                opener: '[',
-                closer: ']',
-            },
-            Self::Angled => GlyphPair {
-                opener: '<',
-                closer: '>',
-            },
-            Self::WhiteBracketed => GlyphPair {
-                opener: '⟦',
-                closer: '⟧',
-            },
-            Self::Parenthesized => GlyphPair {
-                opener: '(',
-                closer: ')',
-            },
+            Self::Brace => '{',
+            Self::Bracket => '[',
+            Self::WhiteBracket => '⟦',
+            Self::Angle => '<',
+            Self::Guillemet => '«',
+            Self::Parenthesis => '(',
+            Self::MathAngle => '⟨',
+            Self::WhiteTortoiseShell => '⟬',
+            Self::DoubleAngle => '⟪',
+            Self::SingleGuillemet => '‹',
+            Self::WhiteBrace => '⦃',
+            Self::WhiteParenthesis => '⦅',
+        }
+    }
+    fn closer(self) -> char {
+        match self {
+            Self::Brace => '}',
+            Self::Bracket => ']',
+            Self::WhiteBracket => '⟧',
+            Self::Angle => '>',
+            Self::Guillemet => '»',
+            Self::Parenthesis => ')',
+            Self::MathAngle => '⟩',
+            Self::WhiteTortoiseShell => '⟭',
+            Self::DoubleAngle => '⟫',
+            Self::SingleGuillemet => '›',
+            Self::WhiteBrace => '⦄',
+            Self::WhiteParenthesis => '⦆',
         }
     }
 }
-/// The one opaque pair: content between guillemets.
-#[derive(Clone, Copy)]
-pub(crate) struct Guillemets;
-impl Glyphing for Guillemets {
-    const SHAPES: &'static [Self] = &[Self];
+impl Glyphing for Enclosure {
+    const SHAPES: &'static [Self] = &[
+        Self::Articulated,
+        Self::Orderly,
+        Self::Formal,
+        Self::Directional,
+        Self::Echoing,
+        Self::Yielding,
+        Self::Faceted,
+        Self::Shielded,
+        Self::Nested,
+        Self::Glancing,
+        Self::Ceremonial,
+        Self::Enveloping,
+    ];
 
-    fn glyph_pair(self) -> GlyphPair {
-        GlyphPair {
-            opener: '«',
-            closer: '»',
-        }
+    fn opener(self) -> char {
+        self.delimiter().opener()
+    }
+    fn closer(self) -> char {
+        self.delimiter().closer()
     }
 }
 
@@ -307,10 +399,10 @@ trait Delimiting {
 
 impl Delimiting for char {
     fn opening(self) -> bool {
-        Enclosure::opening(self).is_some() || Guillemets::opening(self).is_some()
+        Enclosure::opening(self).is_some()
     }
     fn closing(self) -> bool {
-        Enclosure::closes(self) || Guillemets::closes(self)
+        Enclosure::closes(self)
     }
 }
 /// The capability for identifying characters reserved by the Protos reader.
@@ -326,7 +418,8 @@ impl DelimiterGlyph for char {
     }
 }
 
-/// The escape rule of an opaque region.
+/// The escape rule of an opaque region, written between the glyphs of a
+/// delimiter: the guillemets.
 ///
 /// Inside an opaque region a backslash escapes the guillemets and
 /// itself, and nothing else: `\X` for any other X is a literal backslash
@@ -334,16 +427,17 @@ impl DelimiterGlyph for char {
 /// where leaving the glyph bare would read back as something else — so an
 /// opaque region stays as close to verbatim as the guillemets allow.
 pub(crate) trait Escaping {
-    /// The glyphs a backslash may escape, the backslash itself included.
-    fn escapes(self) -> &'static [char];
+    /// Whether a backslash may escape `glyph`: the backslash itself and the
+    /// delimiter's own glyphs.
+    fn escapes(self, glyph: char) -> bool;
     /// The content indices whose glyph the writer must escape.
     fn forced(self, content: &str) -> BTreeSet<usize>;
     /// Write `content` between the guillemets.
     fn print_opaque(self, content: &str, out: &mut String);
 }
-impl Escaping for Guillemets {
-    fn escapes(self) -> &'static [char] {
-        &['\\', '«', '»']
+impl Escaping for Delimiter {
+    fn escapes(self, glyph: char) -> bool {
+        glyph == '\\' || glyph == self.opener() || glyph == self.closer()
     }
     fn forced(self, content: &str) -> BTreeSet<usize> {
         // Guillemets are read by balance, so a balanced pair is content
@@ -361,13 +455,12 @@ impl Escaping for Guillemets {
         forced
     }
     fn print_opaque(self, content: &str, out: &mut String) {
-        let escapes = self.escapes();
         let forced = self.forced(content);
         out.push(self.opener());
         let mut glyphs = content.char_indices().peekable();
         while let Some((index, glyph)) = glyphs.next() {
             let next = glyphs.peek().map(|(_, glyph)| *glyph);
-            let ambiguous = glyph == '\\' && next.is_none_or(|glyph| escapes.contains(&glyph));
+            let ambiguous = glyph == '\\' && next.is_none_or(|glyph| self.escapes(glyph));
             if ambiguous || forced.contains(&index) {
                 out.push('\\');
             }
@@ -413,7 +506,7 @@ trait Reading {
     fn whole(&mut self) -> Result<Protos, Error>;
     fn node(&mut self) -> Result<Protos, Error>;
     fn enclosed(&mut self, enclosure: Enclosure) -> Result<Protos, Error>;
-    fn opaque(&mut self, guillemets: Guillemets) -> Result<Protos, Error>;
+    fn opaque(&mut self, delimiter: Delimiter) -> Result<Protos, Error>;
     fn bare_or_headed(&mut self) -> Result<Protos, Error>;
     fn headed(
         &mut self,
@@ -453,9 +546,10 @@ impl Reading for Reader<'_> {
         let result = match self.glyph() {
             Some(glyph) => {
                 if let Some(enclosure) = Enclosure::opening(glyph) {
-                    self.enclosed(enclosure)
-                } else if let Some(guillemets) = Guillemets::opening(glyph) {
-                    self.opaque(guillemets)
+                    match enclosure {
+                        Enclosure::Echoing => self.opaque(enclosure.delimiter()),
+                        _ => self.enclosed(enclosure),
+                    }
                 } else if glyph.closing() {
                     Err(self.failure(Problem::Unexpected(glyph), self.offset))
                 } else {
@@ -487,34 +581,34 @@ impl Reading for Reader<'_> {
             }
         }
     }
-    fn opaque(&mut self, guillemets: Guillemets) -> Result<Protos, Error> {
+    fn opaque(&mut self, delimiter: Delimiter) -> Result<Protos, Error> {
         let start = self.offset;
         self.step();
         let mut content = String::new();
         let mut depth = 1usize;
         loop {
             let Some(glyph) = self.glyph() else {
-                return Err(self.failure(Problem::Unclosed(guillemets.opener()), start));
+                return Err(self.failure(Problem::Unclosed(delimiter.opener()), start));
             };
             if glyph == '\\' {
                 self.step();
                 let Some(escaped) = self.glyph() else {
-                    return Err(self.failure(Problem::Unclosed(guillemets.opener()), start));
+                    return Err(self.failure(Problem::Unclosed(delimiter.opener()), start));
                 };
-                if !guillemets.escapes().contains(&escaped) {
+                if !delimiter.escapes(escaped) {
                     content.push('\\');
                 }
                 content.push(escaped);
                 self.step();
                 continue;
             }
-            if glyph == guillemets.opener() {
+            if glyph == delimiter.opener() {
                 depth += 1;
                 content.push(glyph);
                 self.step();
                 continue;
             }
-            if glyph == guillemets.closer() {
+            if glyph == delimiter.closer() {
                 depth -= 1;
                 if depth == 0 {
                     self.step();
@@ -581,7 +675,7 @@ impl Reading for Reader<'_> {
         let mut run = String::new();
         while let Some(glyph) = self.glyph() {
             if glyph.is_whitespace()
-                || (glyph.opening() && glyph != Enclosure::Angled.opener())
+                || (glyph.opening() && glyph != Enclosure::Directional.opener())
                 || glyph.closing()
                 || glyph == ';'
             {
@@ -606,13 +700,13 @@ impl Reading for Reader<'_> {
                 }
                 return self.headed(Symbol(run), None, start, separator);
             }
-            if glyph == Enclosure::Angled.opener() {
+            if glyph == Enclosure::Directional.opener() {
                 if run.is_empty() {
                     return Err(self.failure(Problem::MissingHead, start));
                 }
                 let angle_start = self.offset;
                 let remaining = self.budget.remaining();
-                let constraints = self.enclosed(Enclosure::Angled)?;
+                let constraints = self.enclosed(Enclosure::Directional)?;
                 let separator = match self.glyph() {
                     Some('.') => Separator::Period,
                     Some('!') => Separator::Exclamation,

@@ -7,7 +7,10 @@ Library
   Extent.{ Position Position }
   Symbol.String
   Separator.[ Period Exclamation Colon ]
-  Enclosure.[ Braced Bracketed Angled WhiteBracketed Parenthesized ]
+  Delimiter.[ Brace Bracket WhiteBracket Angle Guillemet Parenthesis MathAngle
+              WhiteTortoiseShell DoubleAngle SingleGuillemet WhiteBrace WhiteParenthesis ]
+  Enclosure.[ Articulated Orderly Formal Directional Echoing Yielding Faceted
+              Shielded Nested Glancing Ceremonial Enveloping ]
   Protos.[ Headed.{ Extent Symbol Option<Protos> Separator Protos }
            Enclosed.{ Extent Enclosure ⟦ Protos ⟧ }
            Opaque.{ Extent String }
@@ -20,3 +23,5 @@ Library
 []
 ; Rust char payloads are represented as one-character String positions because
 ; Character is not an Ethos intrinsic.
+; EnclosureDelimiters, the map from each Enclosure to its Delimiter (the
+; delimiter capability of Enclosure), is left out: a map cannot be declared yet.

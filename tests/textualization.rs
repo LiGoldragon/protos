@@ -53,7 +53,7 @@ fn constrained(head: &str, constraints: Vec<Protos>, body: Protos) -> Protos {
     Protos::Headed {
         extent: nowhere(),
         head: Symbol(head.to_owned()),
-        constraints: Some(Box::new(enclosed(Enclosure::Angled, constraints))),
+        constraints: Some(Box::new(enclosed(Enclosure::Directional, constraints))),
         separator: Separator::Period,
         body: Box::new(body),
     }
@@ -74,33 +74,30 @@ fn agrees(mut form: Protos) -> String {
 #[test]
 fn canonical_spacing_puts_one_space_inside_a_non_empty_enclosure() {
     assert_eq!(
-        agrees(enclosed(Enclosure::Braced, vec![bare("a"), bare("b")])),
+        agrees(enclosed(Enclosure::Articulated, vec![bare("a"), bare("b")])),
         "{ a b }"
     );
-    assert_eq!(agrees(enclosed(Enclosure::Braced, vec![])), "{}");
+    assert_eq!(agrees(enclosed(Enclosure::Articulated, vec![])), "{}");
     assert_eq!(
         agrees(enclosed(
-            Enclosure::Bracketed,
+            Enclosure::Orderly,
             vec![bare("0"), bare("42"), bare("-42")]
         )),
         "[ 0 42 -42 ]"
     );
-    assert_eq!(agrees(enclosed(Enclosure::Bracketed, vec![])), "[]");
+    assert_eq!(agrees(enclosed(Enclosure::Orderly, vec![])), "[]");
     assert_eq!(
-        agrees(enclosed(Enclosure::Angled, vec![bare("a"), bare("b")])),
+        agrees(enclosed(Enclosure::Directional, vec![bare("a"), bare("b")])),
         "<a b>"
     );
-    assert_eq!(agrees(enclosed(Enclosure::Angled, vec![])), "<>");
+    assert_eq!(agrees(enclosed(Enclosure::Directional, vec![])), "<>");
     assert_eq!(agrees(opaque("a b")), "«a b»");
     assert_eq!(agrees(opaque("")), "«»");
     assert_eq!(
-        agrees(enclosed(
-            Enclosure::Parenthesized,
-            vec![bare("a"), bare("b")]
-        )),
+        agrees(enclosed(Enclosure::Yielding, vec![bare("a"), bare("b")])),
         "( a b )"
     );
-    assert_eq!(agrees(enclosed(Enclosure::Parenthesized, vec![])), "()");
+    assert_eq!(agrees(enclosed(Enclosure::Yielding, vec![])), "()");
 }
 
 #[test]
@@ -109,14 +106,14 @@ fn a_head_meets_its_body_with_nothing_between_them() {
     assert_eq!(
         agrees(dot(
             "Reviewer",
-            enclosed(Enclosure::Braced, vec![bare("2024"), bare("17")])
+            enclosed(Enclosure::Articulated, vec![bare("2024"), bare("17")])
         )),
         "Reviewer.{ 2024 17 }"
     );
     assert_eq!(
         agrees(dot(
             "Observed",
-            dot("Locks", enclosed(Enclosure::Bracketed, vec![]))
+            dot("Locks", enclosed(Enclosure::Orderly, vec![]))
         )),
         "Observed.Locks.[]"
     );
@@ -131,7 +128,7 @@ fn a_head_meets_its_body_with_nothing_between_them() {
     assert_eq!(
         agrees(dot(
             "Some",
-            enclosed(Enclosure::Parenthesized, vec![bare("x"), bare("y")])
+            enclosed(Enclosure::Yielding, vec![bare("x"), bare("y")])
         )),
         "Some.( x y )"
     );
@@ -144,15 +141,15 @@ fn a_constrained_head_writes_its_angles_tight_against_the_name() {
         agrees(constrained(
             "Vector",
             vec![bare("Text")],
-            enclosed(Enclosure::Bracketed, vec![bare("1")])
+            enclosed(Enclosure::Orderly, vec![bare("1")])
         )),
         "Vector<Text>.[ 1 ]"
     );
     assert_eq!(
         agrees(constrained(
             "A",
-            vec![bare("B"), enclosed(Enclosure::Bracketed, vec![bare("C")])],
-            enclosed(Enclosure::Braced, vec![bare("1")])
+            vec![bare("B"), enclosed(Enclosure::Orderly, vec![bare("C")])],
+            enclosed(Enclosure::Articulated, vec![bare("1")])
         )),
         "A<B [ C ]>.{ 1 }"
     );
@@ -194,11 +191,11 @@ fn an_opaque_leaf_keeps_its_siblings_apart() {
     // A mis-escaped closer would swallow what follows it rather than refuse.
     assert_eq!(
         agrees(enclosed(
-            Enclosure::Braced,
+            Enclosure::Articulated,
             vec![
                 opaque("a\\"),
                 bare("b"),
-                enclosed(Enclosure::Parenthesized, vec![]),
+                enclosed(Enclosure::Yielding, vec![]),
                 bare("d"),
             ]
         )),
@@ -268,13 +265,13 @@ proptest! {
         second in tricky_content(),
     ) {
         let mut form = enclosed(
-            Enclosure::Braced,
+            Enclosure::Articulated,
             vec![
                 bare("before"),
                 opaque(&first),
                 bare("between"),
                 enclosed(
-                    Enclosure::Parenthesized,
+                    Enclosure::Yielding,
                     vec![opaque(&second)],
                 ),
                 bare("after"),

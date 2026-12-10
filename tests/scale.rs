@@ -51,13 +51,13 @@ fn generous(n: usize) -> ReaderBudget {
 fn nested(n: usize) -> Protos {
     let mut form = Protos::Enclosed {
         extent: nowhere(),
-        enclosure: Enclosure::Bracketed,
+        enclosure: Enclosure::Orderly,
         children: vec![],
     };
     for _ in 0..n {
         form = Protos::Enclosed {
             extent: nowhere(),
-            enclosure: Enclosure::Bracketed,
+            enclosure: Enclosure::Orderly,
             children: vec![form],
         };
     }
@@ -111,7 +111,7 @@ fn probe(mode: &str, n: usize) {
                 .collect();
             let mut form = Protos::Enclosed {
                 extent: nowhere(),
-                enclosure: Enclosure::Bracketed,
+                enclosure: Enclosure::Orderly,
                 children,
             };
             form.canonicalize();

@@ -147,7 +147,7 @@ fn white_brackets_are_structural_and_padded() {
     else {
         panic!("white enclosure");
     };
-    assert_eq!(*enclosure, protos::Enclosure::WhiteBracketed);
+    assert_eq!(*enclosure, protos::Enclosure::Formal);
     assert_eq!(children.len(), 3);
     assert!("⟦ Name ]".protosize().is_err());
     assert!("⟦ Name".protosize().is_err());
@@ -156,7 +156,7 @@ fn white_brackets_are_structural_and_padded() {
 
 #[test]
 fn delimiter_glyphs_match_the_reader_boundaries() {
-    for glyph in "{}[]<>⟦⟧«»();".chars() {
+    for glyph in "{}[]<>⟦⟧«»();⟨⟩⟬⟭⟪⟫‹›⦃⦄⦅⦆".chars() {
         assert!(glyph.is_protos_delimiter(), "{glyph}");
     }
     for glyph in " Aa0.:".chars() {

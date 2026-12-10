@@ -28,8 +28,8 @@ impl Advancing for Column {
     }
 }
 
-/// An element of an enclosure: a node and the angled enclosures that follow
-/// it tight.
+/// An element of an enclosure: a node and the directional enclosures that
+/// follow it tight.
 pub(crate) trait Grouping {
     fn elements(&self) -> Vec<Vec<&Protos>>;
 }
@@ -37,15 +37,15 @@ impl Grouping for [Protos] {
     fn elements(&self) -> Vec<Vec<&Protos>> {
         let mut elements: Vec<Vec<&Protos>> = Vec::new();
         for child in self {
-            let angled = matches!(
+            let directional = matches!(
                 child,
                 Protos::Enclosed {
-                    enclosure: Enclosure::Angled,
+                    enclosure: Enclosure::Directional,
                     ..
                 }
             );
             match elements.last_mut() {
-                Some(element) if angled && element.holds_tight() => element.push(child),
+                Some(element) if directional && element.holds_tight() => element.push(child),
                 _ => elements.push(vec![child]),
             }
         }
@@ -55,11 +55,11 @@ impl Grouping for [Protos] {
 
 /// What an element is, for the layout.
 pub(crate) trait Layered {
-    /// The element has a next layer: its node is headed or a non-empty brace
-    /// or square bracket enclosure, ordinary or white, or a non-empty parenthesis.
+    /// The element has a next layer: its node is headed or a non-empty
+    /// enclosure of structures other than the directional one.
     fn layered(&self) -> bool;
-    /// An angled enclosure written tight after the element reads back as its
-    /// sibling: the element's last leaf does not end on a separator, which
+    /// A directional enclosure written tight after the element reads back as
+    /// its sibling: the element's last leaf does not end on a separator, which
     /// would make the angles the constraints of a head.
     fn holds_tight(&self) -> bool;
 }
@@ -68,14 +68,10 @@ impl Layered for [&Protos] {
         match self.first() {
             Some(Protos::Headed { .. }) => true,
             Some(Protos::Enclosed {
-                enclosure:
-                    Enclosure::Braced
-                    | Enclosure::Bracketed
-                    | Enclosure::WhiteBracketed
-                    | Enclosure::Parenthesized,
+                enclosure,
                 children,
                 ..
-            }) => !children.is_empty(),
+            }) => *enclosure != Enclosure::Directional && !children.is_empty(),
             _ => false,
         }
     }

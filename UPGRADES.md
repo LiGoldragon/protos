@@ -68,3 +68,32 @@ declarations, reads the child structures; datom-codec, which refused it, now
 meets an `Enclosed` it must refuse or read. A consumer that matches `Enclosure`
 exhaustively adds `Parenthesized`. A consumer drops `boundary` from its
 `Protos::Opaque` patterns and constructions and stops importing `Boundary`.
+
+## 0.36.0
+
+Breaking: the enclosures are named for what they are, and six more glyph pairs
+are delimiters.
+
+- `Enclosure` is renamed: `Braced` is `Articulated`, `Bracketed` is `Orderly`,
+  `WhiteBracketed` is `Formal`, `Angled` is `Directional`, `Parenthesized` is
+  `Yielding`. The guillemet is `Echoing`: what it encloses is opaque, read into
+  `Protos::Opaque` as before, and `Protos::Enclosed` never holds it.
+- `Delimiter` is new and public: `Brace`, `Bracket`, `WhiteBracket`, `Angle`,
+  `Guillemet`, `Parenthesis`, `MathAngle`, `WhiteTortoiseShell`, `DoubleAngle`,
+  `SingleGuillemet`, `WhiteBrace`, `WhiteParenthesis`. `Delimited::delimiter`
+  gives an `Enclosure` its `Delimiter`, and `Glyphing` (now exported, borne by
+  both) gives `opener`, `closer`, `opening` and `closes`.
+- Six pairs are now delimiters, enclosures of structures read as brackets are:
+  `⟨ ⟩` (`Faceted`), `⟬ ⟭` (`Shielded`), `⟪ ⟫` (`Nested`), `‹ ›` (`Glancing`),
+  `⦃ ⦄` (`Ceremonial`), `⦅ ⦆` (`Enveloping`). They print spaced (`⦃ a b ⦄`,
+  empty `⦃⦄`), are laid out as brackets, open a body after one separator
+  (`Locks.⦃ a b ⦄`), and their glyphs end a bare run, so text holding them
+  inside a bare run reads differently: `a⟨b⟩` is the bare `a` and an enclosure,
+  and an unclosed opener or a stray closer is `Unclosed` or `Unexpected`.
+
+To deploy: repin protos, then run the consumer's tests. A consumer renames its
+`Enclosure` variants (old to new as above) and adds the six new variants to every
+exhaustive match; it matches `Echoing` only where it builds a tree by hand.
+Text that held any of the six pairs inside a bare run is rewritten, or placed
+between guillemets.
+

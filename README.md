@@ -23,8 +23,8 @@ Descent may error; ascent cannot.
 ## Structure
 
 `Protos` is every unit of the text: `Headed` (a head, separator and body),
-`Enclosed` (structures between `{ }`, `[ ]`, `( )` or `< >`), `Opaque` (content
-between `« »`), and `Bare` (a run alone). Every node carries its own `Extent`,
+`Enclosed` (structures between the glyphs of an `Enclosure`'s `Delimiter`), `Opaque`
+(content between `« »`), and `Bare` (a run alone). Every node carries its own `Extent`,
 the fact of where it sits in the text — read in by the reader, or assigned by
 `canonicalize` to a tree that was built rather than read.
 
@@ -35,10 +35,30 @@ meaning. `Vector<String>` with no heading separator after it stays the adjacent
 nodes `Bare("Vector")` and an angled `Enclosed`, for its conceptual reader to
 relate.
 
-White square brackets `⟦ ⟧` read as `Enclosed.WhiteBracketed`; their meaning
-belongs to the conceptual reader. Parentheses `( )` read as
-`Enclosed.Parenthesized`, their children structures as in `[ ]`:
-`Sigil.( Linking Binding )` is a `Headed` whose body holds two `Bare`.
+A `Delimiter` is a pair of glyphs, and an `Enclosure` is what is written between
+one. `Delimiter` is the glyph pair; each `Enclosure` has its `Delimiter`
+(`Delimited::delimiter`), and `Glyphing` gives a shape its `opener`, its `closer`,
+and which shape a glyph opens (`opening`) or closes (`closes`):
+
+| `Enclosure` | `Delimiter` | glyphs | holds |
+|---|---|---|---|
+| `Articulated` | `Brace` | `{ }` | structures |
+| `Orderly` | `Bracket` | `[ ]` | structures |
+| `Formal` | `WhiteBracket` | `⟦ ⟧` | structures |
+| `Directional` | `Angle` | `< >` | structures, written tight; a head's constraints |
+| `Echoing` | `Guillemet` | `« »` | opaque content, read into `Opaque` |
+| `Yielding` | `Parenthesis` | `( )` | structures |
+| `Faceted` | `MathAngle` | `⟨ ⟩` | structures |
+| `Shielded` | `WhiteTortoiseShell` | `⟬ ⟭` | structures |
+| `Nested` | `DoubleAngle` | `⟪ ⟫` | structures |
+| `Glancing` | `SingleGuillemet` | `‹ ›` | structures |
+| `Ceremonial` | `WhiteBrace` | `⦃ ⦄` | structures |
+| `Enveloping` | `WhiteParenthesis` | `⦅ ⦆` | structures |
+
+`Protos::Enclosed` never holds `Echoing`: what it encloses is opaque. Every
+other enclosure holds child structures, and its meaning belongs to the
+conceptual reader. `Sigil.( Linking Binding )` is a `Headed` whose body holds two
+`Bare`; `Locks.⦃ a b ⦄` holds two `Bare` in a `Ceremonial`.
 
 One text is one structure: a second structure at the top level is a `Multiple`
 error, and an empty text is `Empty`.
@@ -54,7 +74,8 @@ non-empty run with no separator.
   word: `a.`, `.a`, `a..b`, `2026-09-03`.
 - A run ending in exactly one separator, immediately followed by an opener,
   opens that structure as the chain's body: `Reviewer.{ 2024 17 }`,
-  `Observed.Locks.[]`, `Some.( x )`, `Sigil.( Linking Binding )`.
+  `Observed.Locks.[]`, `Some.( x )`, `Sigil.( Linking Binding )`,
+  `Locks.⦃ a b ⦄`. Every delimiter glyph, opener or closer, ends a bare run.
 - A run of symbols immediately followed by `<` constrains its head:
   `A<B>.{ 1 }`, `A<B>.C`.
 - Every other adjacency is a second structure: `a..{ 1 }`, `a<b>c`,
@@ -87,9 +108,10 @@ and read back to the same structure.
 
 ## Writing
 
-The canonical text expands vertically. A `{ }`, `[ ]`, `( )`, or `⟦ ⟧` enclosure
-with more than one element hangs its elements when at least one is headed
-or is itself a non-empty enclosure of one of those four shapes. The
+The canonical text expands vertically. An enclosure of structures other than the
+directional one (`{ }`, `[ ]`, `⟦ ⟧`, `( )`, `⟨ ⟩`, `⟬ ⟭`, `⟪ ⟫`, `‹ ›`, `⦃ ⦄`,
+`⦅ ⦆`) with more than one element hangs its elements when at least one is
+headed or is itself a non-empty enclosure of those shapes. The
 elements align beneath the first, and the closer ends the last element's
 line. Leaves stay on one line, and so does a lone element with a next layer:
 
@@ -101,7 +123,9 @@ Locked.{ 442
 [ flow:[ FlowId Voice Event ] ]
 ```
 
-`{ a b }`, `[ a b ]`, `( a b )` and `⟦ a b ⟧` spaced, `{}` `[]` `()` `⟦⟧` empty; `<a b>` tight, and tight
+`{ a b }`, `[ a b ]`, `( a b )`, `⟦ a b ⟧`, `⟨ a b ⟩`, `⟬ a b ⟭`, `⟪ a b ⟫`,
+`‹ a b ›`, `⦃ a b ⦄` and `⦅ a b ⦆` spaced, `{}` `[]` `()` `⟦⟧` `⟨⟩` `⟬⟭` `⟪⟫` `‹›`
+`⦃⦄` `⦅⦆` empty; `<a b>` tight, and tight
 against the element it follows (`Vector<Event>`); `Head.body` with nothing
 around the separator (`Sigil.( Linking Binding )`); guillemet strings verbatim with
 their glyphs. `textualize`
@@ -113,7 +137,7 @@ that takes one line at a time. Writing cannot error.
 
 | module | what | kind |
 |---|---|---|
-| `core` | the types and the reader | `Protosizable`, `BoundedProtosizable`, `Spendable`, `Escaping`, `Glyphing` |
+| `core` | the types and the reader | `Protosizable`, `BoundedProtosizable`, `Spendable`, `Delimited`, `Glyphing`, `Escaping` |
 | `rendering` | one stack machine for printing, compacting, showing and canonical extents | `Textualizable`, `Compactable`, `Canonicalizable`; `Rendering`, `Sinking`, `Settling` |
 | `layout` | the vertical layout: the current column, elements, next layers | `Advancing`, `Grouping`, `Layered` |
 | `traversing` | iterative `Clone`, `PartialEq` and `Drop` | `Structuring` |

@@ -358,7 +358,7 @@ fn canonicalization_assigns_utf8_extents_without_reading() {
     };
     form.canonicalize();
     let text = form.textualize();
-    assert_eq!(text, "H<A B>.{ «é\\»»\n         ( x )\n         [] }");
+    assert_eq!(text, "H<A B>.{\n  «é\\»»\n  ( x )\n  [] }");
     let Protos::Headed {
         extent,
         constraints: Some(constraints),
@@ -382,7 +382,7 @@ fn canonicalization_assigns_utf8_extents_without_reading() {
     };
     assert_eq!(
         &text[extent.start().get()..extent.end().get()],
-        "{ «é\\»»\n         ( x )\n         [] }"
+        "{\n  «é\\»»\n  ( x )\n  [] }"
     );
     for (child, expected) in children.iter().zip(["«é\\»»", "( x )", "[]"]) {
         let child_extent = form_extent(child);

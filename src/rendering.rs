@@ -8,18 +8,22 @@
 //!
 //! The canonical print expands vertically. An enclosure of structures other
 //! than the directional one, with more than one element, one of which has a
-//! next layer, opens on its line and its elements hang beneath the first,
-//! aligned; the closer ends the last element's line. Elements that are all
-//! leaves sit on one line. An element is a node and the directional
-//! enclosures that follow it tight; it has a next layer when its node is
-//! headed or a non-empty enclosure of structures other than the directional
-//! one.
+//! next layer, opens on its line. Its elements hang beneath the first,
+//! aligned, and under a head the opener stays with the head's separator and
+//! the elements follow on the lines beneath, two spaces in from the column
+//! where the head starts. The closer ends the last element's line. Elements
+//! that are all leaves sit on one line. An element is a node and the
+//! directional enclosures that follow it tight; the print's mode says when it
+//! has a next layer.
 
 use crate::core::{Escaping, Glyphing, Separating};
 use crate::core::{ExtentAccess, PositionAccess};
-use crate::layout::{Advancing, Column, Grouping, Layered};
+use crate::layout::{Advancing, Column, Grouping, HEAD_INDENT, Layered};
 use crate::traversing::Structuring;
-use crate::{Canonicalizable, Compactable, Delimiter, Enclosure, Extent, Protos, Textualizable};
+use crate::{
+    Canonicalizable, Compactable, Delimiter, Enclosure, Extent, ModalTextualizable,
+    PrettyPrintingMode, Protos, Textualizable,
+};
 use std::fmt::{self, Write};
 
 /// One piece of a rendering.
@@ -28,20 +32,32 @@ enum Step<'a> {
     Text(&'a str),
     Owned(String),
     Node(&'a Protos),
+    /// A node that continues the chain of heads its parent began.
+    Chained(&'a Protos),
+    /// An enclosure that is the body of a head.
+    Under(&'a Protos),
     /// The end of the node opened at this index.
     Close(usize),
     /// Elements that hang will hang at the current column.
     Mark,
-    /// A new line, at the column of the innermost mark.
-    Hang,
+    /// A new line, this many columns in from the innermost mark.
+    Hang(usize),
     /// The innermost mark is done with.
     Unmark,
 }
 
+/// Where a node stands in its parent, for the print.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Placement {
+    Free,
+    Chained,
+    Under,
+}
+
 /// What a rendering makes of a tree.
 enum Rendition {
-    /// The canonical text of the tree, expanded vertically.
-    Printed,
+    /// The text of the tree expanded vertically, as the mode says.
+    Printed(PrettyPrintingMode),
     /// The text of the tree on one line.
     Compact,
     /// The one-line structural form, as a derived `Debug` would write it.
@@ -98,13 +114,13 @@ impl Sinking for Measured {
 
 trait Rendering {
     /// The pieces of one node, in reading order, its children left as nodes.
-    fn steps<'a>(&self, node: &'a Protos) -> Vec<Step<'a>>;
+    fn steps<'a>(&self, node: &'a Protos, placement: Placement) -> Vec<Step<'a>>;
     fn render<S: Sinking>(&self, root: &Protos, sink: &mut S) -> fmt::Result;
 }
 impl Rendering for Rendition {
-    fn steps<'a>(&self, node: &'a Protos) -> Vec<Step<'a>> {
+    fn steps<'a>(&self, node: &'a Protos, placement: Placement) -> Vec<Step<'a>> {
         match self {
-            Self::Printed => match node {
+            Self::Printed(mode) => match node {
                 Protos::Enclosed {
                     enclosure,
                     children,
@@ -112,27 +128,28 @@ impl Rendering for Rendition {
                 } if *enclosure != Enclosure::Directional && !children.is_empty() => {
                     let elements = children.elements();
                     let hanging =
-                        elements.len() > 1 && elements.iter().any(|element| element.layered());
-                    let mut steps = vec![
-                        Step::Glyph(enclosure.opener()),
-                        Step::Glyph(' '),
-                        Step::Mark,
-                    ];
+                        elements.len() > 1 && elements.iter().any(|element| element.layered(*mode));
+                    let beneath = hanging && placement == Placement::Under;
+                    let mut steps = vec![Step::Glyph(enclosure.opener())];
+                    if beneath {
+                        steps.push(Step::Hang(HEAD_INDENT));
+                    } else {
+                        steps.extend([Step::Glyph(' '), Step::Mark]);
+                    }
                     for (index, element) in elements.into_iter().enumerate() {
                         if index > 0 {
-                            steps.push(if hanging {
-                                Step::Hang
-                            } else {
-                                Step::Glyph(' ')
+                            steps.push(match (hanging, beneath) {
+                                (false, _) => Step::Glyph(' '),
+                                (true, false) => Step::Hang(0),
+                                (true, true) => Step::Hang(HEAD_INDENT),
                             });
                         }
                         steps.extend(element.into_iter().map(Step::Node));
                     }
-                    steps.extend([
-                        Step::Unmark,
-                        Step::Glyph(' '),
-                        Step::Glyph(enclosure.closer()),
-                    ]);
+                    if !beneath {
+                        steps.push(Step::Unmark);
+                    }
+                    steps.extend([Step::Glyph(' '), Step::Glyph(enclosure.closer())]);
                     steps
                 }
                 Protos::Enclosed {
@@ -150,7 +167,33 @@ impl Rendering for Rendition {
                     steps.push(Step::Glyph(Enclosure::Directional.closer()));
                     steps
                 }
-                _ => Self::Compact.steps(node),
+                Protos::Headed {
+                    head,
+                    constraints,
+                    separator,
+                    body,
+                    ..
+                } => {
+                    let mut steps = Vec::new();
+                    if placement != Placement::Chained {
+                        steps.push(Step::Mark);
+                    }
+                    steps.push(Step::Text(&head.0));
+                    if let Some(constraints) = constraints {
+                        steps.push(Step::Node(constraints));
+                    }
+                    steps.push(Step::Glyph(separator.glyph()));
+                    steps.push(match body.as_ref() {
+                        Protos::Headed { .. } => Step::Chained(body),
+                        Protos::Enclosed { .. } => Step::Under(body),
+                        _ => Step::Node(body),
+                    });
+                    if placement != Placement::Chained {
+                        steps.push(Step::Unmark);
+                    }
+                    steps
+                }
+                _ => Self::Compact.steps(node, Placement::Free),
             },
             Self::Compact => match node {
                 Protos::Bare { text, .. } => vec![Step::Text(text)],
@@ -253,6 +296,11 @@ impl Rendering for Rendition {
         let mut column = Column { glyphs: 0 };
         let mut marks: Vec<usize> = Vec::new();
         while let Some(step) = steps.pop() {
+            let placement = match &step {
+                Step::Chained(_) => Placement::Chained,
+                Step::Under(_) => Placement::Under,
+                _ => Placement::Free,
+            };
             match step {
                 Step::Glyph(glyph) => {
                     column.pass_glyph(glyph);
@@ -270,19 +318,19 @@ impl Rendering for Rendition {
                 Step::Unmark => {
                     marks.pop();
                 }
-                Step::Hang => {
-                    let indent = marks.last().copied().unwrap_or(0);
+                Step::Hang(offset) => {
+                    let indent = marks.last().copied().unwrap_or(0) + offset;
                     let line = format!("\n{}", " ".repeat(indent));
                     column.pass(&line);
                     sink.take(&line)?
                 }
                 Step::Close(index) => sink.close(index),
-                Step::Node(node) => {
+                Step::Node(node) | Step::Chained(node) | Step::Under(node) => {
                     let index = opened;
                     opened += 1;
                     sink.open();
                     steps.push(Step::Close(index));
-                    steps.extend(self.steps(node).into_iter().rev());
+                    steps.extend(self.steps(node, placement).into_iter().rev());
                 }
             }
         }
@@ -307,8 +355,13 @@ impl Settling for Protos {
 
 impl Textualizable for Protos {
     fn textualize(&self) -> String {
+        self.textualize_in(PrettyPrintingMode::default())
+    }
+}
+impl ModalTextualizable for Protos {
+    fn textualize_in(&self, mode: PrettyPrintingMode) -> String {
         let mut text = String::new();
-        Rendition::Printed
+        Rendition::Printed(mode)
             .render(self, &mut Written { sink: &mut text })
             .expect("a String accepts every write");
         text
@@ -329,7 +382,7 @@ impl Canonicalizable for Protos {
             offset: 0,
             extents: Vec::new(),
         };
-        Rendition::Printed
+        Rendition::Printed(PrettyPrintingMode::default())
             .render(self, &mut measured)
             .expect("measuring accepts every write");
         self.settle(&measured.extents);

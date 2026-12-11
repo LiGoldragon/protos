@@ -210,7 +210,7 @@ fn a_read_tree_reprints_the_text_that_made_it() {
         "Processable<[ Clonable Sendable ] Serializable>.[ Vector<String> ]",
         "Some.( x y )",
         "( a\n  ( b ) )",
-        "Some.( x\n       ( y )\n       z )",
+        "Some.(\n  x\n  ( y )\n  z )",
         "«a\\»b»",
     ] {
         let form = text.protosize().expect("structure");

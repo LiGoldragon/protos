@@ -288,6 +288,25 @@ pub trait Protosizable {
 pub trait Textualizable {
     fn textualize(&self) -> String;
 }
+/// How much horizontal room the print has: it decides which structures expand
+/// vertically. `textualize` is the canonical print, `HorizontalRoomLimited`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum PrettyPrintingMode {
+    /// An element has a next layer when it is headed or a non-empty enclosure
+    /// of structures other than the directional one.
+    #[default]
+    HorizontalRoomLimited,
+    /// An element has a next layer only when, following its heads down, it
+    /// reaches a non-empty enclosure of structures other than the directional
+    /// one: a head over a leaf is a leaf.
+    HorizontalRoomPlentiful,
+}
+/// The text expanded vertically as the mode says; under a head the opening
+/// delimiter stays with the head's separator and the elements follow on the
+/// lines beneath, two spaces in from the column where the head starts.
+pub trait ModalTextualizable {
+    fn textualize_in(&self, mode: PrettyPrintingMode) -> String;
+}
 /// The same text on one line, for a reader that takes one line at a time.
 pub trait Compactable {
     fn compact(&self) -> String;

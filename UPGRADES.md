@@ -1,5 +1,28 @@
 # Upgrades
 
+## 0.37.0
+
+Breaking: the canonical text of a headed structure with a next layer changes.
+
+- Under a head, the opening delimiter stays with the head's separator and ends
+  its line; the elements follow on the lines beneath, two spaces in from the
+  column where the head starts, and the closer ends the last element's line:
+  `Locked.{ 442\n         MyLock }` is now `Locked.{\n  442\n  MyLock }`. The hang
+  of an unheaded structure, a lone element with a next layer, tight angles and
+  strings that span lines are unchanged. A structure with no headed vertical
+  enclosure prints as before.
+- New `PrettyPrintingMode` (`HorizontalRoomLimited`, `HorizontalRoomPlentiful`)
+  and `ModalTextualizable::textualize_in(mode)`. `textualize` and `canonicalize`
+  stay the canonical print, `HorizontalRoomLimited`, the mode's `Default`; in
+  `HorizontalRoomPlentiful` a head over a leaf is a leaf, so
+  `Delimiter.{ Name OpeningDelimiter.Character }` stays on one line. `compact`
+  is unchanged. `protos.ethos` declares `PrettyPrintingMode`.
+
+To deploy: repin protos, then regenerate every committed expected text and
+every generated file that was printed through `textualize`; each pinned print
+of a headed structure with a next layer fails until it is. Reading is
+unchanged: every print reads back to the same structure.
+
 ## 0.36.1
 
 The kinds file imports its crate rooted, `:crate:[ Protos Error ReaderBudget ]`,

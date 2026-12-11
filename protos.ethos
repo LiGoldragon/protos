@@ -11,6 +11,7 @@ Library
               WhiteTortoiseShell DoubleAngle SingleGuillemet WhiteBrace WhiteParenthesis ]
   Enclosure.[ Articulated Orderly Formal Directional Echoing Yielding Faceted
               Shielded Nested Glancing Ceremonial Enveloping ]
+  PrettyPrintingMode.[ HorizontalRoomLimited HorizontalRoomPlentiful ]
   Protos.[ Headed.{ Extent Symbol Option<Protos> Separator Protos }
            Enclosed.{ Extent Enclosure ⟦ Protos ⟧ }
            Opaque.{ Extent String }

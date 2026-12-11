@@ -14,7 +14,8 @@ composition ascends back to text. A capability is named by the layer it goes to.
 |---|---|---|---|
 | `protosize` | `Protosizable` | Protos | `str`, `String` (may error); a dialect's concept (cannot) |
 | `protosize_with` | `BoundedProtosizable` | Protos | `str`, `String`, under a caller's `ReaderBudget`, which is `Spendable` |
-| `textualize` | `Textualizable` | Text, expanded vertically | `Protos`; a dialect's concept |
+| `textualize` | `Textualizable` | Text, expanded vertically: the canonical print, `HorizontalRoomLimited` | `Protos`; a dialect's concept |
+| `textualize_in` | `ModalTextualizable` | Text, expanded vertically as a `PrettyPrintingMode` says | `Protos` |
 | `compact` | `Compactable` | Text on one line | `Protos` |
 | `canonicalize` | `Canonicalizable` | — | `Protos`: assign the extents of the text it will print |
 
@@ -110,17 +111,43 @@ and read back to the same structure.
 
 The canonical text expands vertically. An enclosure of structures other than the
 directional one (`{ }`, `[ ]`, `⟦ ⟧`, `( )`, `⟨ ⟩`, `⟬ ⟭`, `⟪ ⟫`, `‹ ›`, `⦃ ⦄`,
-`⦅ ⦆`) with more than one element hangs its elements when at least one is
-headed or is itself a non-empty enclosure of those shapes. The
-elements align beneath the first, and the closer ends the last element's
-line. Leaves stay on one line, and so does a lone element with a next layer:
+`⦅ ⦆`) with more than one element hangs its elements when at least one has a
+next layer. A lone element with a next layer, and elements that are all leaves,
+stay on the opener's line. An unheaded enclosure's elements align beneath the
+first, and the closer ends the last element's line. Under a head the opening
+delimiter stays with the head's separator and ends its line; the elements
+follow on the lines beneath, two spaces in from the column where the head
+starts (a chain of heads starts at its first head), and the closer ends the
+last element's line:
 
 ```
-Locked.{ 442
-         MyLock
-         [ /abs/path ]
-         «why I hold it» }
+Locked.{
+  442
+  MyLock
+  [ /abs/path ]
+  «why I hold it» }
 [ flow:[ FlowId Voice Event ] ]
+```
+
+A `PrettyPrintingMode` says when an element has a next layer. Its `Default` is
+`HorizontalRoomLimited`, the canonical print `textualize` writes: an element
+has a next layer when it is headed or a non-empty enclosure of structures other
+than the directional one. In `HorizontalRoomPlentiful`, which `textualize_in`
+(`ModalTextualizable`) writes, a head alone is not a next layer: the heads are
+followed down to the body, a head over a leaf (`Some.2026`) is a leaf, and a
+head over a non-empty enclosure has a next layer. The crate chooses neither a
+mode nor a width: both are the caller's concern.
+
+```
+; HorizontalRoomLimited
+[ Name.String
+  Delimiter.{
+    Name
+    OpeningDelimiter.Character
+    ClosingDelimiter.Character } ]
+; HorizontalRoomPlentiful
+[ Name.String
+  Delimiter.{ Name OpeningDelimiter.Character ClosingDelimiter.Character } ]
 ```
 
 `{ a b }`, `[ a b ]`, `( a b )`, `⟦ a b ⟧`, `⟨ a b ⟩`, `⟬ a b ⟭`, `⟪ a b ⟫`,
@@ -129,7 +156,8 @@ Locked.{ 442
 against the element it follows (`Vector<Event>`); `Head.body` with nothing
 around the separator (`Sigil.( Linking Binding )`); guillemet strings verbatim with
 their glyphs. `textualize`
-writes it, and `canonicalize` assigns its extents. `compact` (`Compactable`)
+writes it, and `canonicalize` assigns its extents (those of the canonical print
+only). `compact` (`Compactable`)
 writes the same structure on one line, siblings one space apart, for a reader
 that takes one line at a time. Writing cannot error.
 
@@ -138,7 +166,7 @@ that takes one line at a time. Writing cannot error.
 | module | what | kind |
 |---|---|---|
 | `core` | the types and the reader | `Protosizable`, `BoundedProtosizable`, `Spendable`, `Delimited`, `Glyphing`, `Escaping` |
-| `rendering` | one stack machine for printing, compacting, showing and canonical extents | `Textualizable`, `Compactable`, `Canonicalizable`; `Rendering`, `Sinking`, `Settling` |
+| `rendering` | one stack machine for printing, compacting, showing and canonical extents | `Textualizable`, `ModalTextualizable`, `Compactable`, `Canonicalizable`; `Rendering`, `Sinking`, `Settling` |
 | `layout` | the vertical layout: the current column, elements, next layers | `Advancing`, `Grouping`, `Layered` |
 | `traversing` | iterative `Clone`, `PartialEq` and `Drop` | `Structuring` |
 
@@ -164,3 +192,7 @@ hand-written one, and the `generated-kinds` Nix check regenerates it with the
 pinned ethos-zero and holds the committed file to it; `checked-anatomy` checks
 `protos.ethos` with the same ethos-zero. A capability's input is a
 kind (`protosize_with` takes a `Spendable`), never a concrete type.
+
+`ModalTextualizable` has no kind and stays Rust-only: its input is a
+`PrettyPrintingMode`, an enum, and the pinned ethos-zero writes an enum input
+as a trait bound, which does not compile (E0404).

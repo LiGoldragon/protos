@@ -2,11 +2,9 @@
   description = "protos — universal structural substrate";
 
   inputs = {
-    base.url = "github:LiGoldragon/build-base";
-    ethos-zero = {
-      url = "github:LiGoldragon/ethos-zero";
-      inputs.base.follows = "base";
-    };
+    base.url = "git+https://github.com/LiGoldragon/build-base?ref=refs/heads/main&rev=a019d3d7daedec5f799fbd11ec85b432a36eb15a";
+    ethos-zero.url = "github:LiGoldragon/ethos-zero/e6081fccf52a60b8facd8f66b79f733f5e093689";
+    ethos-zero.inputs.base.follows = "base";
   };
 
   # Cargo.nix is generated from Cargo.lock by the build base's crate2nix and
@@ -25,6 +23,9 @@
         let
           source = ./src;
           generator = ethos-zero.packages.${pkgs.stdenv.hostPlatform.system}.default;
+          # The operator's configuration directory the generator reads its
+          # input limits from: nexus/ethos-zero.datom.
+          configuration = ./checks/configuration;
           manifest = builtins.fromTOML (builtins.readFile ./Cargo.toml);
           # The Rust sources, tests and the generated module a test includes.
           rust = pkgs.lib.fileset.toSource {
@@ -62,12 +63,12 @@
             touch $out
           '';
           generated-kinds = pkgs.runCommand "protos-generated-kinds" {
-            inherit generator;
+            inherit generator configuration;
             declaration = ./protos-kinds.ethos;
             committed = ./generated/protos-kinds.rs;
           } (builtins.readFile ./checks/generated-kinds.sh);
           checked-anatomy = pkgs.runCommand "protos-checked-anatomy" {
-            inherit generator;
+            inherit generator configuration;
             declaration = ./protos.ethos;
           } (builtins.readFile ./checks/checked-anatomy.sh);
           fmt = pkgs.runCommand "protos-fmt" { nativeBuildInputs = [ toolchain ]; } ''

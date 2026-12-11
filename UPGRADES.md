@@ -1,5 +1,14 @@
 # Upgrades
 
+## 0.37.1
+
+The flake's checks move onto Ethos Zero 36.0.0 and read its configuration: the
+generated-kinds and checked-anatomy checks pass the committed
+`checks/configuration/nexus/ethos-zero.datom` as the generator's
+`XDG_CONFIG_HOME`, and the anatomy check sends `Check.«file»`. The 0.37.0
+example below is corrected: a structure of leaves stays on one line. Nothing
+changes for a consumer.
+
 ## 0.37.0
 
 Breaking: the canonical text of a headed structure with a next layer changes.
@@ -7,7 +16,9 @@ Breaking: the canonical text of a headed structure with a next layer changes.
 - Under a head, the opening delimiter stays with the head's separator and ends
   its line; the elements follow on the lines beneath, two spaces in from the
   column where the head starts, and the closer ends the last element's line:
-  `Locked.{ 442\n         MyLock }` is now `Locked.{\n  442\n  MyLock }`. The hang
+  `Locked.{ 442\n         [ /abs ]\n         «why I hold it» }` is now
+  `Locked.{\n  442\n  [ /abs ]\n  «why I hold it» }`; a structure of leaves, such as
+  `Locked.{ 442 MyLock }`, stays on one line. The hang
   of an unheaded structure, a lone element with a next layer, tight angles and
   strings that span lines are unchanged. A structure with no headed vertical
   enclosure prints as before.

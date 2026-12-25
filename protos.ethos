@@ -17,12 +17,12 @@ Library
            Opaque.{ Extent String }
            Bare.{ Extent String } ]
   Error.{ Extent Problem }
-  Problem.[ Empty Multiple Unclosed.String Unexpected.String MissingHead MissingBody Budget Depth ]
+  Problem.[ Empty Multiple Unclosed.Delimiter Unexpected.String MissingHead MissingBody Budget Depth ]
   ReaderBudget.{ Integer } ]
 [ Textualizable.[ textualize.[ String ] ]
   Canonicalizable.[] ]
 []
-; Rust char payloads are represented as one-character String positions because
+; Unexpected's Rust char is represented as a one-character String because
 ; Character is not an Ethos intrinsic.
 ; EnclosureDelimiters, the map from each Enclosure to its Delimiter (the
 ; delimiter capability of Enclosure), is left out: a map cannot be declared yet.

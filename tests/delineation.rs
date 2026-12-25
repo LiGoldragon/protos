@@ -1,7 +1,7 @@
 //! Reading: every rule of the reader, every error, every extent.
 
 use protos::{
-    BoundedProtosizable, BudgetAccess, Enclosure, Error, Extent, ExtentAccess, Position,
+    BoundedProtosizable, BudgetAccess, Delimiter, Enclosure, Error, Extent, ExtentAccess, Position,
     PositionAccess, Problem, Protos, Protosizable, ReaderBudget, Separator, Symbol,
 };
 
@@ -354,19 +354,19 @@ fn every_node_of_a_nest_claims_its_own_slice() {
 #[test]
 fn every_refusal_names_its_problem_and_where_it_arose() {
     for (text, expected) in [
-        ("{ 1 ", Problem::Unclosed('{')),
-        ("Some.{ 1 ", Problem::Unclosed('{')),
-        ("A<B", Problem::Unclosed('<')),
-        ("«abc", Problem::Unclosed('«')),
-        ("«a «b»", Problem::Unclosed('«')),
-        ("««a»", Problem::Unclosed('«')),
-        ("«a\\", Problem::Unclosed('«')),
-        ("«a \\»", Problem::Unclosed('«')),
+        ("{ 1 ", Problem::Unclosed(Delimiter::Brace)),
+        ("Some.{ 1 ", Problem::Unclosed(Delimiter::Brace)),
+        ("A<B", Problem::Unclosed(Delimiter::Angle)),
+        ("«abc", Problem::Unclosed(Delimiter::Guillemet)),
+        ("«a «b»", Problem::Unclosed(Delimiter::Guillemet)),
+        ("««a»", Problem::Unclosed(Delimiter::Guillemet)),
+        ("«a\\", Problem::Unclosed(Delimiter::Guillemet)),
+        ("«a \\»", Problem::Unclosed(Delimiter::Guillemet)),
         // An escaped opener does not nest, so the first bare closer ends it.
         ("«a \\«b» c", Problem::Multiple),
-        ("(a", Problem::Unclosed('(')),
-        ("( a ( b )", Problem::Unclosed('(')),
-        ("Some.( a", Problem::Unclosed('(')),
+        ("(a", Problem::Unclosed(Delimiter::Parenthesis)),
+        ("( a ( b )", Problem::Unclosed(Delimiter::Parenthesis)),
+        ("Some.( a", Problem::Unclosed(Delimiter::Parenthesis)),
         ("}", Problem::Unexpected('}')),
         ("{ 1 )", Problem::Unexpected(')')),
         ("( 1 ]", Problem::Unexpected(']')),
@@ -388,7 +388,7 @@ fn every_refusal_names_its_problem_and_where_it_arose() {
     );
     assert_eq!(
         format!("{error}"),
-        "structural error at 0..4: Unclosed('{')"
+        "structural error at 0..4: Unclosed(Brace)"
     );
 }
 

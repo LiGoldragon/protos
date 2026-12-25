@@ -917,7 +917,7 @@ rec {
       };
       "protos" = rec {
         crateName = "protos";
-        version = "0.37.1";
+        version = "0.38.0";
         edition = "2024";
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./.; };
         dependencies = [

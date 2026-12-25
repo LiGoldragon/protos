@@ -190,9 +190,18 @@ fn each_new_glyph_ends_a_bare_run() {
 }
 
 #[test]
+fn every_opener_reports_its_delimiter_when_unclosed() {
+    for (_, delimiter, opener, _) in ENCLOSURES {
+        assert_eq!(
+            problem(&format!("{opener} a")),
+            Problem::Unclosed(delimiter)
+        );
+    }
+}
+
+#[test]
 fn each_new_pair_refuses_an_unclosed_and_a_stray_closer() {
     for (_, opener, closer) in NEW {
-        assert_eq!(problem(&format!("{opener} a")), Problem::Unclosed(opener));
         assert_eq!(
             problem(&format!("{{ {opener} a }}")),
             Problem::Unexpected('}')

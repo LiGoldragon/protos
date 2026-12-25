@@ -1,5 +1,23 @@
 # Upgrades
 
+## 0.38.0
+
+Breaking: an unclosed enclosure reports `Problem::Unclosed(Delimiter)`
+instead of holding its opening glyph as a `char`. The Datom Codec spelling
+is now `Unclosed.Brace` instead of `Unclosed.«{»`; `Unexpected` still
+holds the unexpected glyph. Match the named delimiter, or use
+`DelimiterGlyph::opener` if the consumer needs the glyph.
+
+The archive of an unclosed problem is incompatible with its old version.
+This also affects a `datom_codec::Error` carrying that Protos error in
+`ErrorKind::Structural`. Do not exchange either error as an archive with
+an older reader. The consumers checked for this rollout return them as
+diagnostics: Ethos Zero answers in Datom, and Translator's text lane
+returns the same information as a Datom inside its failed frame. No
+runtime Matrix schema was found to store either error as an archive.
+
+Repin Protos and Datom Codec together before updating those readers.
+
 ## 0.37.1
 
 The flake's checks move onto Ethos Zero 36.0.0 and read its configuration: the

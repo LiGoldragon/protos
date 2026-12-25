@@ -111,6 +111,10 @@ pub enum Separator {
 }
 /// A pair of glyphs that open and close a region of text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    feature = "rkyv",
+    derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize)
+)]
 pub enum Delimiter {
     /// `{ }`
     Brace,
@@ -231,7 +235,7 @@ pub struct Error {
 pub enum Problem {
     Empty,
     Multiple,
-    Unclosed(char),
+    Unclosed(Delimiter),
     Unexpected(char),
     MissingHead,
     MissingBody,
@@ -595,7 +599,9 @@ impl Reading for Reader<'_> {
                         children,
                     });
                 }
-                None => return Err(self.failure(Problem::Unclosed(enclosure.opener()), start)),
+                None => {
+                    return Err(self.failure(Problem::Unclosed(enclosure.delimiter()), start));
+                }
                 _ => children.push(self.node()?),
             }
         }
@@ -607,12 +613,12 @@ impl Reading for Reader<'_> {
         let mut depth = 1usize;
         loop {
             let Some(glyph) = self.glyph() else {
-                return Err(self.failure(Problem::Unclosed(delimiter.opener()), start));
+                return Err(self.failure(Problem::Unclosed(delimiter), start));
             };
             if glyph == '\\' {
                 self.step();
                 let Some(escaped) = self.glyph() else {
-                    return Err(self.failure(Problem::Unclosed(delimiter.opener()), start));
+                    return Err(self.failure(Problem::Unclosed(delimiter), start));
                 };
                 if !delimiter.escapes(escaped) {
                     content.push('\\');

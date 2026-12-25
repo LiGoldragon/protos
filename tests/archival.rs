@@ -3,7 +3,7 @@
 //! archive and restore equal, so a generated contract holding them can
 //! cross a wire.
 
-use protos::{Error, Extent, ExtentAccess, Position, Problem, Separator};
+use protos::{Delimiter, Error, Extent, ExtentAccess, Position, Problem, Separator};
 
 #[test]
 fn a_reading_error_and_a_separator_cross_the_wire() {
@@ -13,7 +13,7 @@ fn a_reading_error_and_a_separator_cross_the_wire() {
             Position::try_from(9).unwrap(),
         )
         .unwrap(),
-        problem: Problem::Unclosed('{'),
+        problem: Problem::Unclosed(Delimiter::Brace),
     };
     let bytes = rkyv::to_bytes::<rkyv::rancor::Error>(&error).expect("error archives");
     let restored = rkyv::from_bytes::<Error, rkyv::rancor::Error>(&bytes).expect("error restores");

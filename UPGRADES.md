@@ -6,7 +6,7 @@ Breaking: an unclosed enclosure reports `Problem::Unclosed(Delimiter)`
 instead of holding its opening glyph as a `char`. The Datom Codec spelling
 is now `Unclosed.Brace` instead of `Unclosed.«{»`; `Unexpected` still
 holds the unexpected glyph. Match the named delimiter, or use
-`DelimiterGlyph::opener` if the consumer needs the glyph.
+`Glyphing::opener` if the consumer needs the glyph.
 
 The archive of an unclosed problem is incompatible with its old version.
 This also affects a `datom_codec::Error` carrying that Protos error in

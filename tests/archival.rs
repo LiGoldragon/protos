@@ -1,4 +1,4 @@
-//! Under the `rkyv` feature, the protos types an ethos declaration may hold
+//! Under the `rkyv` feature, the protos types a logos declaration may hold
 //! in a position (an extent, a separator, a reading error and its problem)
 //! archive and restore equal, so a generated contract holding them can
 //! cross a wire.

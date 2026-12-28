@@ -1,5 +1,20 @@
 # Upgrades
 
+## 0.38.1
+
+The declarations are `protos.logos` and `protos-kinds.logos`, and the checks
+run Logos Zero 55.0.0, which reads its limits from
+`nexus/logos-zero.datom`; they ran Ethos Zero 36.0.0. The checks now write
+their paths bare in the request, as Logos Zero refuses a path without a space
+in guillemets.
+
+The generated Rust of the kinds is as before but for the contract digest it
+now ends in, `DIGEST`, a `::signal::ContractDigest`, whose value is
+`ContractDigest(-1093712691654243104)`. Protos had no digest before, and no
+wire uses this one. Its type is why Signal 20.0.1 is a dev-dependency, which
+`tests/kinds.rs` alone reads. Nothing changes for a consumer: the library and
+its public names are as before, and Signal is not among its dependencies.
+
 ## 0.38.0
 
 Breaking: an unclosed enclosure reports `Problem::Unclosed(Delimiter)`

@@ -38,3 +38,8 @@ const _: () = {
     fn assert_readerbudget_spendable<T: Spendable>() {}
     let _ = assert_readerbudget_spendable::<crate::ReaderBudget>;
 };
+#[rustfmt::skip]
+pub const DIGEST: ::signal::ContractDigest = ::signal::Handshake::composed(
+    ::signal::ContractDigest(-4273870486893558439i64),
+    &[],
+);

@@ -176,23 +176,28 @@ is built per crate on github:LiGoldragon/build-base from the committed
 `Cargo.nix`.
 
 The `rkyv` feature archives `Extent`, `Separator`, `Error` and `Problem`, the
-types a generated ethos contract may hold in a position: every generated type
+types a generated logos contract may hold in a position: every generated type
 archives, so a contract holding them crosses a wire. The `protos` check runs
 every test under it, `tests/archival.rs` among them.
 
-`protos.ethos` and `protos-kinds.ethos` state the datom anatomy of the public
-types and kinds. The crate is hand-written because Ethos cannot yet state what
+`protos.logos` and `protos-kinds.logos` state the datom anatomy of the public
+types and kinds. The crate is hand-written because Logos cannot yet state what
 it needs: `usize` extents, `char` payloads, borrowed receivers, and the
 iterative `Clone`, `PartialEq` and `Drop` of `traversing`; and a generated
-contract of `protos.ethos` would derive datom-codec's kinds, which depends on
+contract of `protos.logos` would derive datom-codec's kinds, which depends on
 this crate. The kinds file declares only kinds, so its Rust is generated into
 `generated/protos-kinds.rs` and committed: `tests/kinds.rs` compiles it against
 this crate's types, each associated type bearing the generated kind through the
 hand-written one, and the `generated-kinds` Nix check regenerates it with the
-pinned ethos-zero and holds the committed file to it; `checked-anatomy` checks
-`protos.ethos` with the same ethos-zero. A capability's input is a
+pinned logos-zero and holds the committed file to it; `checked-anatomy` checks
+`protos.logos` with the same logos-zero. A capability's input is a
 kind (`protosize_with` takes a `Spendable`), never a concrete type.
 
+The generated file ends in its contract digest, a `::signal::ContractDigest`,
+so Signal is a dev-dependency, for `tests/kinds.rs` alone. No wire uses that
+digest, and Signal is never a normal dependency: with its feature `datom` it
+depends on this crate.
+
 `ModalTextualizable` has no kind and stays Rust-only: its input is a
-`PrettyPrintingMode`, an enum, and the pinned ethos-zero writes an enum input
+`PrettyPrintingMode`, an enum, and the pinned logos-zero writes an enum input
 as a trait bound, which does not compile (E0404).

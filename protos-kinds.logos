@@ -1,7 +1,7 @@
 ; The representable public structural conversion kinds. A budget a reading
 ; spends from is Spendable, and ReaderBudget bears it. Reader helpers and
 ; unit-yield operational capabilities remain Rust implementation surface until
-; Ethos can state them without inventing a yield type.
+; Logos can state them without inventing a yield type.
 Library
 [ :crate:[ Protos Error ReaderBudget ] ]
 []

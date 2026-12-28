@@ -3,15 +3,15 @@
 
   inputs = {
     base.url = "git+https://github.com/LiGoldragon/build-base?ref=refs/heads/main&rev=a019d3d7daedec5f799fbd11ec85b432a36eb15a";
-    ethos-zero.url = "github:LiGoldragon/ethos-zero/e6081fccf52a60b8facd8f66b79f733f5e093689";
-    ethos-zero.inputs.base.follows = "base";
+    logos-zero.url = "github:LiGoldragon/logos-zero/750804a0b434367d558c5fd5ab0a198effc6ccd2";
+    logos-zero.inputs.base.follows = "base";
   };
 
   # Cargo.nix is generated from Cargo.lock by the build base's crate2nix and
   # committed, so evaluation imports no derivation:
   #   nix run github:LiGoldragon/build-base#crate2nix -- generate
   outputs =
-    { self, base, ethos-zero }:
+    { self, base, logos-zero }:
     base.lib.workspaceOutputs {
       cargoNix = ./Cargo.nix;
 
@@ -22,9 +22,9 @@
         { pkgs, toolchain, doc, ... }:
         let
           source = ./src;
-          generator = ethos-zero.packages.${pkgs.stdenv.hostPlatform.system}.default;
+          generator = logos-zero.packages.${pkgs.stdenv.hostPlatform.system}.default;
           # The operator's configuration directory the generator reads its
-          # input limits from: nexus/ethos-zero.datom.
+          # input limits from: nexus/logos-zero.datom.
           configuration = ./checks/configuration;
           manifest = builtins.fromTOML (builtins.readFile ./Cargo.toml);
           # The Rust sources, tests and the generated module a test includes.
@@ -64,12 +64,12 @@
           '';
           generated-kinds = pkgs.runCommand "protos-generated-kinds" {
             inherit generator configuration;
-            declaration = ./protos-kinds.ethos;
+            declaration = ./protos-kinds.logos;
             committed = ./generated/protos-kinds.rs;
           } (builtins.readFile ./checks/generated-kinds.sh);
           checked-anatomy = pkgs.runCommand "protos-checked-anatomy" {
             inherit generator configuration;
-            declaration = ./protos.ethos;
+            declaration = ./protos.logos;
           } (builtins.readFile ./checks/checked-anatomy.sh);
           fmt = pkgs.runCommand "protos-fmt" { nativeBuildInputs = [ toolchain ]; } ''
             rustfmt --check --edition ${manifest.package.edition} ${rust}/src/lib.rs ${rust}/tests/*.rs

@@ -1,6 +1,6 @@
 [package]
 name = "protos"
-version = "0.38.0"
+version = "0.38.1"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT OR Apache-2.0"
@@ -13,7 +13,7 @@ name = "protos"
 path = "src/lib.rs"
 
 [features]
-# An ethos contract may hold an extent, a separator or a reading error in a
+# A logos contract may hold an extent, a separator or a reading error in a
 # position, and every generated contract type archives; these types' rkyv
 # derives live behind this feature.
 rkyv = ["dep:rkyv"]
@@ -23,6 +23,10 @@ rkyv = { version = "0.8", default-features = false, features = ["std", "bytechec
 
 [dev-dependencies]
 proptest = "1.6"
+# The generated kinds end in their contract digest, of a Signal type. Only
+# tests/kinds.rs reads them, so Signal is never a normal dependency: with its
+# feature `datom` it depends on this crate.
+signal = { git = "https://github.com/LiGoldragon/signal", rev = "b18e82df2841f2f9ff44ecfd821d1e8196471eac" }
 
 [lints.rust]
 unsafe_code = "forbid"

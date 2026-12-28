@@ -21,46 +21,6 @@
         "url": "https://github.com/LiGoldragon/build-base"
       }
     },
-    "datom-codec": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1796958583,
-        "narHash": "sha256-6jmmr+/FYniatGx6nkGShg0yzxNnFRLUuEcEAjAN6PY=",
-        "owner": "LiGoldragon",
-        "repo": "datom-codec",
-        "rev": "740e59ca7f30ab6faa675537d896fb9a38f46d1c",
-        "type": "github"
-      },
-      "original": {
-        "owner": "LiGoldragon",
-        "repo": "datom-codec",
-        "rev": "740e59ca7f30ab6faa675537d896fb9a38f46d1c",
-        "type": "github"
-      }
-    },
-    "ethos-zero": {
-      "inputs": {
-        "base": [
-          "base"
-        ],
-        "datom-codec": "datom-codec",
-        "protos": "protos"
-      },
-      "locked": {
-        "lastModified": 1796959313,
-        "narHash": "sha256-wDSfWv5PbH5tQGf6fUirUU4n/rpL5DATtHTVV6oETfg=",
-        "owner": "LiGoldragon",
-        "repo": "ethos-zero",
-        "rev": "e6081fccf52a60b8facd8f66b79f733f5e093689",
-        "type": "github"
-      },
-      "original": {
-        "owner": "LiGoldragon",
-        "repo": "ethos-zero",
-        "rev": "e6081fccf52a60b8facd8f66b79f733f5e093689",
-        "type": "github"
-      }
-    },
     "fenix": {
       "inputs": {
         "nixpkgs": [
@@ -83,6 +43,27 @@
         "type": "github"
       }
     },
+    "logos-zero": {
+      "inputs": {
+        "base": [
+          "base"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798489468,
+        "narHash": "sha256-ThLjK4zXNB88N/kt5jxMUCTwgyAhUgri5EoTuE1FQsA=",
+        "owner": "LiGoldragon",
+        "repo": "logos-zero",
+        "rev": "750804a0b434367d558c5fd5ab0a198effc6ccd2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "LiGoldragon",
+        "repo": "logos-zero",
+        "rev": "750804a0b434367d558c5fd5ab0a198effc6ccd2",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1786599213,
@@ -98,27 +79,10 @@
         "type": "github"
       }
     },
-    "protos": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1796958332,
-        "narHash": "sha256-wIvXqCV1c7P8sfK3Bwp0/SnItMKY+eGZRqmJatvIvzE=",
-        "owner": "LiGoldragon",
-        "repo": "protos",
-        "rev": "e1d7e966f5c2fbaa62c6fa543f1717f461eaa2a3",
-        "type": "github"
-      },
-      "original": {
-        "owner": "LiGoldragon",
-        "repo": "protos",
-        "rev": "e1d7e966f5c2fbaa62c6fa543f1717f461eaa2a3",
-        "type": "github"
-      }
-    },
     "root": {
       "inputs": {
         "base": "base",
-        "ethos-zero": "ethos-zero"
+        "logos-zero": "logos-zero"
       }
     },
     "rust-analyzer-src": {

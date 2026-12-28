@@ -1,6 +1,6 @@
 ; The Protos structural substrate's representable public data anatomy. Borrowed
 ; reader helpers and tuple wrapper implementation details are not reflected as
-; separate Ethos shapes.
+; separate Logos shapes.
 Library
 []
 [ Position.Integer
@@ -23,6 +23,6 @@ Library
   Canonicalizable.[] ]
 []
 ; Unexpected's Rust char is represented as a one-character String because
-; Character is not an Ethos intrinsic.
+; Character is not a Logos intrinsic.
 ; EnclosureDelimiters, the map from each Enclosure to its Delimiter (the
 ; delimiter capability of Enclosure), is left out: a map cannot be declared yet.
